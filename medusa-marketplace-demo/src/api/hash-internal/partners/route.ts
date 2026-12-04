@@ -1,30 +1,12 @@
-import { timingSafeEqual, createHash } from "crypto"
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
 import { db, audit, transaction } from "../../../lib/hash/db"
 import { onboard } from "../../../lib/hash/marketplace"
+import { internalAuthorized as authorized, consoleActor } from "../../../lib/hash/internal-auth"
 import { fail } from "../../../lib/hash/access"
 import { MedusaError } from "@medusajs/framework/utils"
 
-// Server-to-server API for the Hash super-admin console (vendor-Onboard).
-// It lists marketplace partners and onboards new ones without a Medusa login.
-// Auth: header `x-hash-internal-key` must equal env HASH_INTERNAL_API_KEY (min 32 chars).
-// Never call this from a browser: the super-admin console proxies it server-side.
-
-const digest = (s: string) => createHash("sha256").update(s).digest()
-function authorized(req: MedusaRequest, res: MedusaResponse) {
-  const expected = process.env.HASH_INTERNAL_API_KEY || ""
-  if (expected.length < 32) { res.status(503).json({ message: "Set HASH_INTERNAL_API_KEY (32+ characters) on the marketplace backend to link the super-admin console." }); return false }
-  const given = String(req.headers["x-hash-internal-key"] || "")
-  if (!given || !timingSafeEqual(digest(given), digest(expected))) { res.status(401).json({ message: "Invalid internal key" }); return false }
-  return true
-}
-
-// Audit rows written through this API are attributed to the console, not a Medusa user.
-const consoleActor = (req: MedusaRequest) => {
-  const by = String(req.headers["x-hash-admin-actor"] || "").replace(/[^\w.@+-]/g, "").slice(0, 120)
-  return { id: `super-admin-console${by ? `:${by}` : ""}`, superAdmin: true }
-}
+// Server-to-server API for the Hash super-admin console (vendor-Onboard): list, onboard, suspend partners.
 
 const onboardBody = z.object({
   action: z.literal("onboard"),
@@ -45,7 +27,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const { rows } = await db().query(`
     SELECT v.id, v.name, v.status, v.commission_bps, v.payment_mode, v.created_at,
       v.business_details->>'legal_name' AS legal_name, v.business_details->>'phone' AS phone,
-      v.business_details->>'city' AS city, (v.bank_details ? 'account_number') AS bank_added, (v.bank_verified_at IS NOT NULL) AS bank_verified,
+      v.business_details->>'city' AS city, coalesce(v.business_details,'{}'::jsonb) AS business_details, (v.bank_details ? 'account_number') AS bank_added, (v.bank_verified_at IS NOT NULL) AS bank_verified,
       (SELECT u.email FROM hash_member m JOIN "user" u ON u.id=m.user_id AND u.deleted_at IS NULL WHERE m.vendor_id=v.id AND m.role='owner' ORDER BY u.created_at LIMIT 1) AS owner_email,
       (SELECT count(*)::int FROM hash_member m WHERE m.vendor_id=v.id) AS members,
       (SELECT count(*)::int FROM hash_listing l WHERE l.vendor_id=v.id AND l.approval='approved') AS listings_approved,
