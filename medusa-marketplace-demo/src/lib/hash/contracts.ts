@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeE
 import { db, transaction } from "./db"
 import { buildContractHtml, blankContract, contractFileName, contractReference, ContractInput } from "./contract-template"
 import { emailLayout, mailConfigured, sendMail } from "./mailer"
+import { onboard } from "./marketplace"
 
 // Partner contracts: draft -> sent -> negotiating (follow-ups) -> agreed -> awaiting_partner (Hash signed) -> signed.
 // Built-in e-signature: Hash signs from the super-admin console; the partner signs on a secure link after an email OTP.
@@ -339,7 +340,7 @@ export async function sendOtp(token: string, ip: string) {
   return { sent_to: mask(d.contact_email) }
 }
 
-export async function partnerSign(token: string, b: { name: string; title: string; code: string; consent: boolean }, meta: { ip: string; ua: string }) {
+export async function partnerSign(token: string, b: { name: string; title: string; code: string; consent: boolean }, meta: { ip: string; ua: string }, container?: any) {
   if (!b.consent) fail("Tick the box to confirm you agree to sign electronically.")
   if (b.name.trim().length < 2) fail("Type your full name.")
   const found = await contractForToken(token)
@@ -370,7 +371,72 @@ export async function partnerSign(token: string, b: { name: string; title: strin
   await sendMail({ to: [d.contact_email], cc, subject: `Signed: Hash Marketplace pilot agreement — ${d.trading_name}`, ...body, attachments: [{ filename: doc.filename, content: doc.html, contentType: "text/html; charset=utf-8" }] })
     .then(s => db().query(`UPDATE hash_contract SET events=events||$2::jsonb WHERE id=$1`, [id, JSON.stringify([event("signed_copy_emailed", "system", { to: s.to, cc: s.cc })])]))
     .catch(() => undefined)
+  // Onboard the partner onto the marketplace now that both parties have signed (best effort; retry from the console).
+  if (container && !signed.vendor_id) await onboardFromContract(container, "system", id).catch(() => undefined)
   return signed
+}
+
+const PARTNER_CONSOLE_URL = () => (process.env.HASH_PARTNER_CONSOLE_URL || "https://partners.hashforgamers.com").replace(/\/$/, "")
+
+/**
+ * Creates the marketplace partner and its owner login from a signed contract, links it to the contract and emails
+ * the partner their sign-in details. Only signed contracts can be onboarded, and only once.
+ * If the email fails, the temporary password is returned once so the console can show it for manual sharing.
+ */
+export async function onboardFromContract(container: any, by: string, id: string) {
+  await ensureContractTables()
+  const claimed = await transaction(`contract:${id}`, async c => {
+    const row = await load(c, id)
+    if (row.status !== "signed") fail("Partners are onboarded only after both parties have signed the contract.", 409, "not_signed")
+    if (row.vendor_id) fail("This partner is already on the marketplace.", 409, "already_onboarded")
+    const last = [...(row.events || [])].reverse().find((e: any) => e.type === "onboarding_started" || e.type === "onboarding_failed")
+    if (last?.type === "onboarding_started" && Date.now() - Date.parse(last.at) < 120000) fail("Onboarding is already in progress. Refresh in a minute.", 409, "onboarding")
+    await c.query(`UPDATE hash_contract SET events=events||$2::jsonb WHERE id=$1`, [id, JSON.stringify([event("onboarding_started", by)])])
+    return row
+  })
+  const d = normalizeDetails(claimed.details)
+  const email = d.contact_email.trim().toLowerCase()
+  const pct = Number(d.commission_pct)
+  if (!/^\S+@\S+\.\S+$/.test(email)) fail("The contract has no valid partner email.", 400, "no_email")
+  if (!Number.isFinite(pct) || pct < 0 || pct > 100) fail("The contract commission must be between 0 and 100%.", 400, "bad_commission")
+  let created: { vendor_id: string; email: string; temporary_password: string }
+  try {
+    created = await onboard(container, { id: `super-admin-console:${by}`, superAdmin: true }, {
+      name: d.trading_name.trim(), email, commission_bps: Math.round(pct * 100), payment_mode: "hash_collects", payout_details: "",
+      business_details: { legal_name: d.legal_name, contact_name: d.signatory_name, phone: d.contact_phone, support_email: email, tax_id: d.gstin, address_line1: d.address, country_code: "in" },
+    })
+  } catch (e: any) {
+    await db().query(`UPDATE hash_contract SET events=events||$2::jsonb WHERE id=$1`, [id, JSON.stringify([event("onboarding_failed", by, { error: String(e?.message || e).slice(0, 300) })])])
+    if (/exist|already|unique|duplicate/i.test(String(e?.message))) fail(`A marketplace login already exists for ${email}. Link the contract to that partner instead.`, 409, "email_taken")
+    throw e
+  }
+  const { rows: [row] } = await db().query(`UPDATE hash_contract SET vendor_id=$2, events=events||$3::jsonb, updated_at=now() WHERE id=$1 RETURNING *`,
+    [id, created.vendor_id, JSON.stringify([event("onboarded", by, { vendor_id: created.vendor_id, email })])])
+  const portal = PARTNER_CONSOLE_URL()
+  const body = emailLayout({
+    heading: "Welcome to the Hash Marketplace",
+    paragraphs: [
+      `Hi ${d.signatory_name || d.trading_name},`,
+      `Thank you for signing the Hash Marketplace pilot agreement (${row.reference}). Your partner account for ${d.trading_name} is ready.`,
+      `Sign-in email: ${email}\nTemporary password: ${created.temporary_password}`,
+      "You'll be asked to set your own password the first time you sign in. Then add your business and bank details and list your first products. Hash reviews each product before it goes live.",
+    ],
+    button: { label: "Open your partner dashboard", url: portal },
+  })
+  const mail = await sendMail({ to: [email], subject: `Your Hash Marketplace partner login — ${d.trading_name}`, ...body })
+    .then(async s => { await db().query(`UPDATE hash_contract SET events=events||$2::jsonb WHERE id=$1`, [id, JSON.stringify([event("login_emailed", "system", { to: s.to })])]); return { to: s.to } as { to: string[]; error?: string } })
+    .catch(e => ({ to: [] as string[], error: String(e?.message || e) }))
+  // Hash stakeholders get a notice without the password.
+  const cc = [...await ccFor(row), row.hash_signature?.email].filter(Boolean) as string[]
+  if (cc.length) {
+    const notice = emailLayout({ heading: "Partner onboarded", paragraphs: [`${d.trading_name} signed ${row.reference} and now has a marketplace login (${email}).`, mail.error ? `The login email could not be sent (${mail.error}). Share the sign-in details from the super admin Contracts tab.` : "Their sign-in details were emailed to them."] })
+    await sendMail({ to: cc, subject: `Onboarded: ${d.trading_name} on Hash Marketplace`, ...notice }).catch(() => undefined)
+  }
+  return {
+    contract: publicContract(row, await listTeam()), vendor_id: created.vendor_id, email, portal_url: portal, mail,
+    // Only returned when the partner did not get the email, so the console can show it once.
+    temporary_password: mail.error ? created.temporary_password : undefined,
+  }
 }
 
 export async function verifySeal(row: any) {

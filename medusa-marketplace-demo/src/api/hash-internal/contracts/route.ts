@@ -1,7 +1,7 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
 import { internalAuthorized, consoleActor, publicBase, handle } from "../../../lib/hash/internal-auth"
-import { listContracts, createContract, updateContract, addFollowUp, setStatus, sendDraft, hashSignAndSend, resendLink } from "../../../lib/hash/contracts"
+import { listContracts, createContract, updateContract, addFollowUp, setStatus, sendDraft, hashSignAndSend, resendLink, onboardFromContract } from "../../../lib/hash/contracts"
 
 // Partner contracts for the super-admin console: drafts, follow-ups, Hash e-signature and partner signing links.
 const id = z.string().min(1).max(200)
@@ -15,6 +15,7 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("send_draft"), id, message: z.string().max(3000).optional() }),
   z.object({ action: z.literal("sign_and_send"), id, signer_id: id, message: z.string().max(3000).optional() }),
   z.object({ action: z.literal("resend_link"), id, message: z.string().max(3000).optional() }),
+  z.object({ action: z.literal("onboard"), id }),
 ])
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
@@ -37,6 +38,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       case "send_draft": return void res.json({ result: await sendDraft(by, b) })
       case "sign_and_send": return void res.json({ result: await hashSignAndSend(by, { ...b, base_url: publicBase(req), ip: String(req.headers["x-hash-admin-ip"] || "").slice(0, 64) || undefined }) })
       case "resend_link": return void res.json({ result: await resendLink(by, { ...b, base_url: publicBase(req) }) })
+      case "onboard": return void res.json({ result: await onboardFromContract(req.scope, by, b.id) })
     }
   })
 }

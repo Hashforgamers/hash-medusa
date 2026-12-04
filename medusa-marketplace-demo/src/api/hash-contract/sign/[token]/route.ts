@@ -88,7 +88,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const b: any = parsed.data, token = String(req.params.token)
   await handle(res, async () => {
     if (b.action === "otp") return void res.json(await sendOtp(token, clientIp(req)))
-    await partnerSign(token, b, { ip: clientIp(req), ua: String(req.headers["user-agent"] || "") })
+    await partnerSign(token, b, { ip: clientIp(req), ua: String(req.headers["user-agent"] || "") }, req.scope)
     res.json({ ok: true })
   })
 }
