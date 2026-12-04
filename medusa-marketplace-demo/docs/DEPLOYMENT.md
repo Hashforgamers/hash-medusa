@@ -57,3 +57,7 @@ Check GitHub Actions for validation and each hosting dashboard for rollout statu
 The old hook-based deploy job was removed because it duplicated the connected hosting integrations and failed without optional secrets. Its historical failed run remains in GitHub; use the newest main-branch run for current status.
 
 References: [Render automatic deploys](https://render.com/docs/deploys#automatic-deploys), [Vercel Git deployments](https://vercel.com/docs/git).
+
+## Super-admin console link
+
+The Hash super-admin console (vendor-Onboard) lists and onboards marketplace partners through `GET/POST /hash-internal/partners`. Set `HASH_INTERNAL_API_KEY` on the Render backend to a random value of at least 32 characters, and set the same value as `MEDUSA_INTERNAL_API_KEY` in the super-admin Vercel project, together with `MEDUSA_BACKEND_URL` (this backend's HTTPS origin). The endpoint answers 503 until the key is set. Keep the key server-side only.
