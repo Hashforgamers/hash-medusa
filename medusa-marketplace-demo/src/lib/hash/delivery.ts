@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { db, transaction, audit } from './db'
 import { own, fail } from './access'
 import { reconcileOrder } from './settlements'
+import { trackingLink } from './courier'
 
 export const deliveryCommand = z.object({
  action:z.literal('update_delivery'),order_id:z.string().min(1).max(200),revision:z.number().int().nonnegative(),
@@ -35,7 +36,7 @@ export async function tracking(orderId:string,customerId?:string){
  if(o.completed_at)timeline.push({id:'completed',status:o.delivery_kind==='service'?'completed':'delivered',at:o.completed_at,note:'Completion confirmed with customer OTP'})
  if(o.canceled_at)timeline.push({id:'canceled',status:'canceled',at:o.canceled_at,note:'Order canceled'})
  timeline.sort((a,b)=>+new Date(a.at)-+new Date(b.at))
- return {cancellation:customerId?publicCancellation(o.cancellation_request):o.cancellation_request||null,delivery_address:shipment?.parcel?.delivery_address||null,order_id:orderId,kind:o.delivery_kind,status:o.canceled_at?'canceled':o.cancellation_request&&o.cancellation_request.status!=='closed'?'cancellation_pending':o.completed_at?(o.delivery_kind==='service'?'completed':'delivered'):o.delivery_status,revision:o.delivery_revision,paid:!!o.paid_at,on_hold:!!o.hold_reason,completion_eligible:!o.cancellation_request&&!!o.paid_at&&!o.completed_at&&!o.hold_reason&&!o.canceled_at&&!o.reviewed_canceled,courier:o.delivery_details.courier||null,tracking_number:o.delivery_details.tracking_number||null,tracking_url:o.delivery_details.tracking_url||null,expected_delivery:o.delivery_details.expected_delivery||null,timeline}
+ return {cancellation:customerId?publicCancellation(o.cancellation_request):o.cancellation_request||null,delivery_address:shipment?.parcel?.delivery_address||null,order_id:orderId,kind:o.delivery_kind,status:o.canceled_at?'canceled':o.cancellation_request&&o.cancellation_request.status!=='closed'?'cancellation_pending':o.completed_at?(o.delivery_kind==='service'?'completed':'delivered'):o.delivery_status,revision:o.delivery_revision,paid:!!o.paid_at,on_hold:!!o.hold_reason,completion_eligible:!o.cancellation_request&&!!o.paid_at&&!o.completed_at&&!o.hold_reason&&!o.canceled_at&&!o.reviewed_canceled,courier_mode:o.courier_mode||'hash',courier:o.delivery_details.courier||null,tracking_number:o.delivery_details.tracking_number||null,tracking_url:o.delivery_details.tracking_url||null,expected_delivery:o.delivery_details.expected_delivery||null,timeline}
 }
 export async function updateDelivery(container:any,a:any,b:z.infer<typeof deliveryCommand>){
  const {rows:[owned]}=await db().query('SELECT vendor_id FROM hash_order WHERE order_id=$1',[b.order_id]);if(!owned)fail('Order not found');own(a,owned.vendor_id)
@@ -45,6 +46,11 @@ export async function updateDelivery(container:any,a:any,b:z.infer<typeof delive
   if(o.delivery_revision!==b.revision)fail('Tracking changed; refresh the order before saving')
   if((await c.query("SELECT 1 FROM hash_shipment WHERE order_id=$1 AND status<>'quoted'",[b.order_id])).rowCount)fail('Use Delhivery tracking refresh for this shipment')
   validateDeliveryTransition(o,b.status)
+  if(o.courier_mode==='own'&&['shipped','out_for_delivery','delivery_attempted'].includes(b.status)){
+   const own=(await c.query('SELECT courier_details FROM hash_vendor WHERE id=$1',[o.vendor_id])).rows[0]?.courier_details||{}
+   b={...b,courier:b.courier||own.courier_name||'',tracking_url:b.tracking_url||trackingLink(own.tracking_url_template,b.tracking_number)}
+   if(!b.courier||!b.tracking_number)fail('Add the courier name and tracking (AWB) number before marking this order shipped')
+  }
   const details={courier:b.courier,tracking_number:b.tracking_number,tracking_url:b.tracking_url,expected_delivery:b.expected_delivery}
   if(o.delivery_status===b.status&&JSON.stringify(o.delivery_details)===JSON.stringify(details)&&!b.note)return {ok:true,revision:o.delivery_revision}
   await c.query('UPDATE hash_order SET delivery_status=$2,delivery_details=$3,delivery_revision=delivery_revision+1 WHERE order_id=$1',[b.order_id,b.status,JSON.stringify(details)])

@@ -6,6 +6,7 @@ import { fail,own,requireHash } from './access'
 import { encryptCredential,decryptCredential } from './payout-connectors'
 import { reconcileOrder } from './settlements'
 import { applyShippingFee } from './shipping-fees'
+import { assertHashCourier } from './courier'
 const id=z.string().min(1).max(200)
 export const parcelSchema=z.object({weight_g:z.number().int().positive().max(30000),length_cm:z.number().positive().max(150),width_cm:z.number().positive().max(150),height_cm:z.number().positive().max(150),mode:z.enum(['Surface','Express']),invoice:z.string().trim().min(1).max(50),ewaybill:z.string().regex(/^\d{12}$/).or(z.literal('')).default('')})
 export const shippingCommands=z.discriminatedUnion('action',[
@@ -48,7 +49,7 @@ export async function shippingOverview(a:any){
  return {wallet,reviews,shipments,pickups,settings:settings||{active:false,revision:0},fee_policy:'Actual invoiced charge, no markup; remaining order payouts held until reconciled'}
 }
 async function ownedOrder(a:any,id:string){const {rows:[o]}=await db().query('SELECT * FROM hash_order WHERE order_id=$1',[id]);if(!o)fail('Order not found');own(a,o.vendor_id);return o}
-function eligible(o:any){if(o.cancellation_request||o.currency_code!=='inr'||o.delivery_kind!=='product'||!o.paid_at||o.hold_reason||o.canceled_at||o.completed_at||o.payment_mode!=='hash_collects')fail('Shipping requires a paid, unheld INR physical-product order collected by Hash')}
+function eligible(o:any){assertHashCourier(o);if(o.cancellation_request||o.currency_code!=='inr'||o.delivery_kind!=='product'||!o.paid_at||o.hold_reason||o.canceled_at||o.completed_at||o.payment_mode!=='hash_collects')fail('Shipping requires a paid, unheld INR physical-product order collected by Hash')}
 export function estimatePaise(body:any){const amount=Array.isArray(body)&&body.length===1?Number(body[0].total_amount):NaN;if(!Number.isFinite(amount)||amount<=0||amount>100000)throw Error('Delhivery did not return a valid shipping estimate');return Math.round(amount*100)}
 export function carrierStage(status:string,type:string){if(type==='DL'&&status==='Delivered')return 'carrier_delivered';if(type==='RT'||type==='RTO'||/RTO|Return/i.test(status))return 'return_in_progress';if(/Dispatched|Out for Delivery/i.test(status))return 'out_for_delivery';if(/In Transit|Picked Up/i.test(status))return 'shipped';return 'carrier_update'}
 export async function shippingAction(container:any,a:any,b:any){

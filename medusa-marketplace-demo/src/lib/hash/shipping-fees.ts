@@ -34,5 +34,5 @@ export async function assertShippingPayable(c:any,orderId:string){
  )`,[orderId])
  if(blocked.rowCount)fail('Vendor payout is blocked for this cancellation or full refund')
  if((await c.query("SELECT 1 FROM hash_order WHERE order_id=$1 AND commercial_snapshot->>'gateway_payer'='vendor' AND gateway_fee_paise IS NULL",[orderId])).rowCount)fail('Verified Razorpay charges are required before vendor-funded settlement')
- if((await c.query("SELECT 1 FROM hash_order o WHERE o.order_id=$1 AND ((o.delivery_kind='product' AND NOT EXISTS(SELECT 1 FROM hash_shipment hs WHERE hs.order_id=o.order_id AND hs.fee_final)) OR EXISTS(SELECT 1 FROM hash_shipment hs WHERE hs.order_id=o.order_id AND hs.fee_final=false AND hs.status<>'quoted'))",[orderId])).rowCount)fail('Reconcile the final Delhivery invoice charge before paying this order')
+ if((await c.query("SELECT 1 FROM hash_order o WHERE o.order_id=$1 AND ((o.delivery_kind='product' AND o.courier_mode='hash' AND NOT EXISTS(SELECT 1 FROM hash_shipment hs WHERE hs.order_id=o.order_id AND hs.fee_final)) OR EXISTS(SELECT 1 FROM hash_shipment hs WHERE hs.order_id=o.order_id AND hs.fee_final=false AND hs.status<>'quoted'))",[orderId])).rowCount)fail('Reconcile the final Delhivery invoice charge before paying this order')
 }

@@ -8,6 +8,7 @@ import { storedBank } from "./vendor-profile"
 import { currencyDigits } from "./policy"
 import { fail, own, requireHash } from "./access"
 import { loggerFrom, pingProducts } from "./seo-ping"
+import { salesChannels, syncProductChannels, withBusinessPrice, validateBusinessPrice, channelMode, isBasePrice, businessPrice, visibleTo, type Audience, type ListingChannel } from "./channels"
 
 export async function createAccount(container: any, email: string, password: string, metadata: any = {}) {
   const auth = container.resolve(Modules.AUTH), users = container.resolve(Modules.USER)
@@ -64,6 +65,13 @@ export async function saveProduct(container: any,a: any,b: any) {
     const scale=10**currencyDigits(p.currency_code)
     if(Math.abs(p.amount*scale-Math.round(p.amount*scale))>0.000001)fail("Price has too many decimal places for its currency")
   }
+  const {rows:[prior]}=b.product_id?await db().query("SELECT channels FROM hash_listing WHERE product_id=$1",[b.product_id]):{rows:[]}
+  const previousMode:ListingChannel|undefined=prior?channelMode(prior.channels):undefined
+  const mode:ListingChannel=b.channel??previousMode??"b2c"
+  const channelIds=await salesChannels(container,mode!=="b2c")
+  if(b.variants?.length)for(const r of b.variants)validateBusinessPrice(mode,r.price_inr,r.b2b_price_inr)
+  else validateBusinessPrice(mode,prices.find(p=>p.currency_code==="inr")?.amount,b.b2b_price_inr)
+  const variantPrices=(base:any[],b2b?:number|null)=>withBusinessPrice(base,b2b,channelIds.b2b,mode)
   let wasListed=false
   const saved=await transaction(`product:${b.product_id || b.vendor_id}`, async c => {
     let productId = b.product_id
@@ -89,7 +97,7 @@ export async function saveProduct(container: any,a: any,b: any) {
     // Legacy listings already have a native Standard option. Keep its ID so existing carts retain their variant.
     const legacy=old?.options.some(o=>o.title==='Option')
     const optionValues=(r:any)=>legacy?{Option:JSON.stringify(axes.map(k=>r.options[k]))}:r.options
-    const nativeRows=rows.map(r=>({title:axes.map(k=>r.options[k]).join(' / '),sku:r.sku,options:optionValues(r),metadata:{hash_options:r.options},prices:[{currency_code:'inr',amount:r.price_inr}],manage_inventory:true,allow_backorder:false}))
+    const nativeRows=rows.map(r=>({title:axes.map(k=>r.options[k]).join(' / '),sku:r.sku,options:optionValues(r),metadata:{hash_options:r.options},prices:variantPrices([{currency_code:'inr',amount:r.price_inr}],r.b2b_price_inr),manage_inventory:true,allow_backorder:false}))
     const options=Object.keys(nativeRows[0]?.options||{}).map(title=>({title,values:[...new Set<string>(nativeRows.map(r=>r.options[title]))]}))
     if(rows.length&&old&&old.options.some(o=>!options.some(n=>n.title===o.title)))fail("Keep this listing's existing SKU option names")
     if(rows.length&&!configuredStore.supported_currencies.some(c=>c.currency_code==='inr'))fail("Enable INR before listing these SKUs")
@@ -117,13 +125,13 @@ export async function saveProduct(container: any,a: any,b: any) {
         const adds=nativeRows.flatMap((v,i)=>rows[i].id?[]:[{...v,product_id:productId}])
         if(updates.length)await updateProductVariantsWorkflow(container).run({input:{product_variants:updates}})
         if(adds.length)await createProductVariantsWorkflow(container).run({input:{product_variants:adds}})
-      }else await updateProductVariantsWorkflow(container).run({input:{product_variants:[{id:previous[0].id,prices}]}})
+      }else await updateProductVariantsWorkflow(container).run({input:{product_variants:[{id:previous[0].id,prices:variantPrices(prices,b.b2b_price_inr)}]}})
     } else {
       const {result} = await createProductsWorkflow(container).run({input:{products:[{
         metadata,category_ids:category_ids||[],title:b.title,description:b.description,thumbnail:cover || undefined,status:"draft",shipping_profile_id:profile.id,
         handle:`${b.title.toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,60)}-${randomBytes(4).toString("hex")}`,
         options:rows.length?options:[{title:"Option",values:["Standard"]}],sales_channels:[{id:store.default_sales_channel_id}],
-        variants:rows.length?nativeRows:[{title:"Standard",options:{Option:"Standard"},manage_inventory:true,allow_backorder:false,prices}]
+        variants:rows.length?nativeRows:[{title:"Standard",options:{Option:"Standard"},manage_inventory:true,allow_backorder:false,prices:variantPrices(prices,b.b2b_price_inr)}]
       }]}})
       productId = result[0].id
       await c.query("INSERT INTO hash_listing(product_id,vendor_id,kind) VALUES($1,$2,$3)",[productId,b.vendor_id,b.kind])
@@ -133,8 +141,9 @@ export async function saveProduct(container: any,a: any,b: any) {
       const variants=await catalogService.listProductVariants({product_id:productId})
       for(const row of rows)await setStock(container,productId,row.stock,variants.find(v=>v.sku===row.sku).id)
     }else await setStock(container,productId,b.stock)
-    await c.query("UPDATE hash_listing SET kind=$2 WHERE product_id=$1",[productId,b.kind])
-    await audit(c,a.id,"listing_submitted",productId,{vendor_id:b.vendor_id})
+    await syncProductChannels(container,productId,mode,channelIds,previousMode)
+    await c.query("UPDATE hash_listing SET kind=$2,channels=$3 WHERE product_id=$1",[productId,b.kind,mode==="b2b2c"?["b2c","b2b"]:[mode]])
+    await audit(c,a.id,"listing_submitted",productId,{vendor_id:b.vendor_id,channel:mode})
     return { product_id:productId,approval:"pending" }
   })
   // Editing a live listing unpublishes it pending review; ask search engines to recrawl.
@@ -173,14 +182,15 @@ export async function reviewProduct(container: any,a: any,b: any) {
   if(b.approval==="approved"||wasListed)void pingProducts([b.product_id],loggerFrom(container))
   return reviewed
 }
-export async function catalog(container: any, vendorId?: string, publicOnly=false) {
+export async function catalog(container: any, vendorId?: string, publicOnly=false, audience?: Audience) {
   const {rows} = await db().query(`SELECT l.*,v.name AS vendor_name FROM hash_listing l JOIN hash_vendor v ON v.id=l.vendor_id
     WHERE ($1::text IS NULL OR l.vendor_id=$1) AND (NOT $2 OR (l.approval='approved' AND v.status='active')) ORDER BY l.updated_at DESC`,[vendorId || null,publicOnly])
   if (!rows.length) return []
-  const {data} = await container.resolve("query").graph({entity:"product",fields:["id","title","description","thumbnail","status","metadata","variants.sku","variants.metadata","variants.title","categories.id","categories.name","categories.handle","categories.is_active","categories.is_internal","variants.id","variants.prices.*","variants.inventory_items.inventory.location_levels.*"],filters:{id:rows.map(r=>r.product_id)}})
+  const b2bChannel=(await salesChannels(container)).b2b
+  const {data} = await container.resolve("query").graph({entity:"product",fields:["variants.prices.rules_count","variants.prices.price_rules.attribute","variants.prices.price_rules.value","id","title","description","thumbnail","status","metadata","variants.sku","variants.metadata","variants.title","categories.id","categories.name","categories.handle","categories.is_active","categories.is_internal","variants.id","variants.prices.*","variants.inventory_items.inventory.location_levels.*"],filters:{id:rows.map(r=>r.product_id)}})
   return rows.flatMap(r => {
     const p = data.find((p: any)=>p.id===r.product_id)
-    if (!p || (publicOnly && p.status !== "published")) return []
+    if (!p || (publicOnly && p.status !== "published") || (audience && !visibleTo(r.channels,audience))) return []
     const variant = p.variants[0],levels = variant?.inventory_items?.flatMap((i: any)=>i.inventory?.location_levels || []) || []
     const gallery: {url:string,color:string|null}[]=p.metadata?.hash_gallery ?? (p.thumbnail?[{url:p.thumbnail,color:null}]:[])
     const variants=p.variants.map(v=>{
@@ -189,16 +199,16 @@ export async function catalog(container: any, vendorId?: string, publicOnly=fals
       const matching=gallery.filter(photo=>color&&photo.color===color)
       const shared=gallery.filter(photo=>!photo.color)
       const images=(matching.length||shared.length?[...matching,...shared]:gallery).map(photo=>photo.url)
-      return {images,id:v.id,sku:v.sku,title:v.title,options:v.metadata?.hash_options||{},prices:(v.prices||[]).filter(x=>!x.price_list_id&&!x.min_quantity&&!x.max_quantity).map(x=>({currency_code:x.currency_code,amount:x.amount})),stock:levels.reduce((n,l)=>n+Number(l.stocked_quantity),0),available:levels.reduce((n,l)=>n+Number(l.stocked_quantity)-Number(l.reserved_quantity),0)}
+      return {images,id:v.id,sku:v.sku,title:v.title,options:v.metadata?.hash_options||{},prices:(v.prices||[]).filter(isBasePrice).map(x=>({currency_code:x.currency_code,amount:x.amount})),b2b_price_inr:businessPrice(v.prices,b2bChannel)??null,stock:levels.reduce((n,l)=>n+Number(l.stocked_quantity),0),available:levels.reduce((n,l)=>n+Number(l.stocked_quantity)-Number(l.reserved_quantity),0)}
     })
-    return [{...r,gallery,specifications:p.metadata?.hash_specs||{},variants,categories:(p.categories||[]).filter(c=>c.is_active&&!c.is_internal).map(({id,name,handle})=>({id,name,handle})),title:p.title,description:p.description,thumbnail:p.thumbnail,status:p.status,variant_id:variant?.id,
-      prices:(variant?.prices||[]).filter((p:any)=>!p.price_list_id&&!p.min_quantity&&!p.max_quantity).map((p:any)=>({currency_code:p.currency_code,amount:p.amount})),
-      price_inr:variant?.prices?.find((p:any)=>p.currency_code==="inr")?.amount,
+    return [{...r,channel:channelMode(r.channels),b2b_price_inr:businessPrice(variant?.prices,b2bChannel)??null,gallery,specifications:p.metadata?.hash_specs||{},variants,categories:(p.categories||[]).filter(c=>c.is_active&&!c.is_internal).map(({id,name,handle})=>({id,name,handle})),title:p.title,description:p.description,thumbnail:p.thumbnail,status:p.status,variant_id:variant?.id,
+      prices:(variant?.prices||[]).filter(isBasePrice).map((p:any)=>({currency_code:p.currency_code,amount:p.amount})),
+      price_inr:variant?.prices?.find((p:any)=>p.currency_code==="inr"&&isBasePrice(p))?.amount,
       stock:levels.reduce((n:number,l:any)=>n+Number(l.stocked_quantity || 0),0),
       available:levels.reduce((n:number,l:any)=>n+Number(l.stocked_quantity || 0)-Number(l.reserved_quantity || 0),0)}]
   })
 }
-export async function validateItems(container: any,items: any[],currency?: string) {
+export async function validateItems(container: any,items: any[],currency?: string,salesChannelId?: string|null) {
   if(currency){
     const [store]=await container.resolve(Modules.STORE).listStores({}, {relations:["supported_currencies"]})
     if(!store.supported_currencies.some(c=>c.currency_code===currency))fail("This currency is not enabled for Hash checkout")
@@ -213,5 +223,9 @@ export async function validateItems(container: any,items: any[],currency?: strin
   const {rows} = await db().query(`SELECT l.*,v.status,v.payment_mode FROM hash_listing l JOIN hash_vendor v ON v.id=l.vendor_id WHERE product_id=ANY($1::text[])`,[ids])
   if (rows.length !== ids.length || rows.some(r=>r.approval!=="approved" || r.status!=="active") || variants.some((v:any)=>v.product.status!=="published")) fail("Only approved products from active vendors can be purchased")
   if (new Set(rows.map(r=>r.vendor_id)).size !== 1) fail("One vendor per checkout. Start a separate cart for another vendor")
+  if (salesChannelId) {
+    const audience:Audience=salesChannelId===(await salesChannels(container)).b2b?"b2b":"b2c"
+    if (rows.some(r=>!visibleTo(r.channels,audience))) fail(audience==="b2b"?"This product is not sold to businesses":"This product is sold to businesses only")
+  }
   if (rows.some(r=>r.payment_mode==="vendor_direct")) fail("Direct vendor checkout is not enabled until a payment routing provider is configured")
 }

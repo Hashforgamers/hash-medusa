@@ -11,7 +11,7 @@ export function cartFingerprint(cart:any){
 export async function cartShippingVendor(cart:any){
  const ids=[...new Set((cart.items||[]).map((i:any)=>i.product_id||i.variant?.product_id||i.product?.id))]
  if(!ids.length||ids.some(x=>!x))fail('Add products before calculating delivery')
- const {rows}=await db().query('SELECT l.*,v.shipping_payer,v.shipping_policy_revision,v.commission_bps,v.commercial_terms,v.commercial_revision,v.status,v.name AS vendor_name FROM hash_listing l JOIN hash_vendor v ON v.id=l.vendor_id WHERE l.product_id=ANY($1::text[])',[ids])
+ const {rows}=await db().query('SELECT l.*,v.shipping_payer,v.shipping_policy_revision,v.courier_mode,v.courier_details,v.commission_bps,v.commercial_terms,v.commercial_revision,v.status,v.name AS vendor_name FROM hash_listing l JOIN hash_vendor v ON v.id=l.vendor_id WHERE l.product_id=ANY($1::text[])',[ids])
  if(rows.length!==ids.length||new Set(rows.map(r=>r.vendor_id)).size!==1||rows.some(r=>r.status!=='active'||r.approval!=='approved'))fail('Cart must contain approved products from one active vendor')
  return {vendor:rows[0],listings:rows,physical:rows.some(r=>r.kind==='product')}
 }
@@ -39,7 +39,10 @@ export async function checkoutShippingQuote(cart:any){
  return transaction(`cart-shipping:${cart.id}`,async c=>{
   const {rows:[old]}=await c.query('SELECT * FROM hash_cart_shipping_quote WHERE cart_id=$1',[cart.id]);if(old&&old.fingerprint===fingerprint&&old.policy_revision===vendor.shipping_policy_revision&&isDeepStrictEqual(old.commercial_snapshot,terms)&&new Date(old.expires_at)>new Date())return old
   let amount=0;const payer=physical?vendor.shipping_payer:'seller'
-  if(payer==='customer'){
+  if(payer==='customer'&&vendor.courier_mode==='own'){
+   const a=cart.shipping_address;if(a?.country_code?.toLowerCase()!=='in'||!/^\d{6}$/.test(a?.postal_code))fail('Add an Indian delivery address to calculate shipping')
+   amount=Number(vendor.courier_details?.customer_fee_paise||0)
+  }else if(payer==='customer'){
    const a=cart.shipping_address;if(a?.country_code?.toLowerCase()!=='in'||!/^\d{6}$/.test(a?.postal_code))fail('Add an Indian delivery address to calculate shipping')
    const {rows:[pickup]}=await c.query('SELECT * FROM hash_shipping_pickup WHERE vendor_id=$1',[vendor.vendor_id]);if(!pickup)fail('Vendor pickup location is not configured; contact the vendor')
    const p=packedEstimate(cart.items,listings),cfg=await delhiveryConfig()

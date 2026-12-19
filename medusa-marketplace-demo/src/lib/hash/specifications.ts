@@ -41,7 +41,7 @@ export function categorySpecs(c:any):Spec[]{
  return template.map(([name,type,values,unit])=>definition.parse({key:name.toLowerCase().replace(/[^a-z0-9]+/g,'_'),label:name,type,choices:values?values.split('|'):[],unit:unit||'',required:name==='Brand',filterable:['Brand','Keyboard Type','Connectivity','Keyboard Layout','Switch Type','Backlighting','Color'].includes(name),variant:['Color','Switch Type','Keyboard Layout','Connectivity'].includes(name)})).map(colorSuggestions)
 }
 export const specValues=z.record(z.string(),z.union([label,z.number().finite(),z.boolean(),z.array(label).min(1).max(100)]))
-export const skuRows=z.array(z.object({id:z.string().optional(),sku:label,options:z.record(key,label),price_inr:z.number().positive().max(10000000).multipleOf(.01),stock:z.number().int().min(0).max(10000000)})).max(100)
+export const skuRows=z.array(z.object({id:z.string().optional(),sku:label,options:z.record(key,label),price_inr:z.number().positive().max(10000000).multipleOf(.01),b2b_price_inr:z.number().positive().max(10000000).nullable().optional(),stock:z.number().int().min(0).max(10000000)})).max(100)
 export function validateSpecs(categories:any[],values:any,variants:z.infer<typeof skuRows>){
  const fields=new Map<string,Spec>()
  for(const c of categories)for(const d of c.specifications){

@@ -2,6 +2,7 @@ import { withCatalogOffers } from '../../../../lib/hash/catalog-offers'
 import { categories, filterCatalogCategory } from '../../../../lib/hash/categories'
 import { db } from "../../../../lib/hash/db"
 import { catalog } from "../../../../lib/hash/marketplace"
+import { requestAudience, salesChannels } from "../../../../lib/hash/channels"
 export async function GET(req:any,res:any) {
  res.setHeader("Cache-Control","no-store")
  const vendor=typeof req.query.vendor_id==="string"?req.query.vendor_id:undefined
@@ -9,7 +10,10 @@ export async function GET(req:any,res:any) {
  const categoryId=typeof req.query.category_id==="string"?req.query.category_id:undefined
  const currency=typeof req.query.currency_code==='string'?req.query.currency_code.toLowerCase():'inr'
  if(!/^[a-z]{3}$/.test(currency))return res.status(400).json({message:'Use a three-letter currency_code'})
- let products=filterCatalogCategory(await catalog(req.scope,vendor,true),categoryId)
+ const audience=requestAudience(req,(await salesChannels(req.scope)).b2b)
+ let products=filterCatalogCategory(await catalog(req.scope,vendor,true,audience),categoryId)
+ // Business buyers see the business price where the partner set one.
+ if(audience==='b2b')products=products.map(p=>({...p,variants:p.variants.map(v=>v.b2b_price_inr?{...v,prices:v.prices.map(x=>x.currency_code==='inr'?{...x,amount:v.b2b_price_inr}:x)}:v),prices:p.b2b_price_inr?p.prices.map(x=>x.currency_code==='inr'?{...x,amount:p.b2b_price_inr}:x):p.prices,price_inr:p.b2b_price_inr??p.price_inr}))
  if(req.query.filters!==undefined){
   if(!categoryId||typeof req.query.filters!=='string'||req.query.filters.length>4000)return res.status(400).json({message:'Use category_id with a JSON filters object'})
   let filters:any
@@ -28,5 +32,5 @@ export async function GET(req:any,res:any) {
  const page=selected.map(p=>({...p,pricing:byVariant.get(p.variant_id)?.pricing??null,offers:byVariant.get(p.variant_id)?.offers||[],variants:p.variants.map(v=>({...v,pricing:byVariant.get(v.id)?.pricing??null,offers:byVariant.get(v.id)?.offers||[]}))}))
  const {rows:ratings}=await db().query("SELECT product_id,count(*)::integer AS count,round(avg(rating),2)::float AS average FROM hash_product_review WHERE status='approved' AND product_id=ANY($1::text[]) GROUP BY product_id",[page.map(p=>p.product_id)])
  const summaries=new Map(ratings.map(r=>[r.product_id,{count:r.count,average:r.average}]))
- res.json({products:page.map(({review_note,...p})=>({...p,rating_summary:summaries.get(p.product_id)||{count:0,average:0}})),count:products.length,offset,limit,default_currency_code:"inr",currency_code:currency})
+ res.json({audience,products:page.map(({review_note,b2b_price_inr,...p})=>({...p,rating_summary:summaries.get(p.product_id)||{count:0,average:0}})),count:products.length,offset,limit,default_currency_code:"inr",currency_code:currency})
 }
