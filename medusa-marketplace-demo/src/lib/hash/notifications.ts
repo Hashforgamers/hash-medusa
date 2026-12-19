@@ -2,10 +2,12 @@ import { randomUUID } from "crypto"
 import { z } from "zod"
 import { db, transaction, audit } from "./db"
 import { fail, own } from "./access"
+import { smtpConfig, sendSmtp } from "./smtp"
 
 // Every new order queues one email to the partner in hash_notification (an outbox), inside the
 // same transaction that records the order, so no order is missed. A job sends and retries.
-// Transport: SMTP2GO HTTP API (SMTP2GO_API_KEY). Without a key, mails are marked "not_configured".
+// Transport: SMTP from MAIL_SERVER/MAIL_PORT/MAIL_USERNAME/MAIL_PASSWORD/MAIL_USE_TLS/MAIL_USE_SSL/MAIL_DEFAULT_SENDER
+// (same settings as the other Hash backends), else the SMTP2GO HTTP API (SMTP2GO_API_KEY), else "not_configured".
 export const notificationCommand = z.object({
  action: z.literal("notification_settings"), vendor_id: z.string().min(1).max(200),
  emails: z.array(z.string().trim().toLowerCase().email()).max(5),
@@ -70,9 +72,14 @@ export async function queueCancellationEmail(orderId: string) {
 }
 
 async function send(to: string[], mail: { subject: string, html: string, text: string }) {
+ const smtp = smtpConfig()
+ if (smtp) {
+  try { await sendSmtp(smtp, to, mail.subject, mail.text, mail.html); return { status: "sent" } }
+  catch (e: any) { return { status: "failed", error: String(e?.message || e).slice(0, 500) } }
+ }
  const key = process.env.SMTP2GO_API_KEY
- if (!key) return { status: "not_configured", error: "Set SMTP2GO_API_KEY and HASH_MAIL_FROM to send partner emails" }
- const r = await fetch("https://api.smtp2go.com/v3/email/send", { method: "POST", redirect: "error", signal: AbortSignal.timeout(20000), headers: { "Content-Type": "application/json", "X-Smtp2go-Api-Key": key }, body: JSON.stringify({ sender: process.env.HASH_MAIL_FROM || "Hash Marketplace <orders@hashforgamers.com>", to, subject: mail.subject, html_body: mail.html, text_body: mail.text }) })
+ if (!key) return { status: "not_configured", error: "Set MAIL_SERVER, MAIL_USERNAME and MAIL_PASSWORD to send partner emails" }
+ const r = await fetch("https://api.smtp2go.com/v3/email/send", { method: "POST", redirect: "error", signal: AbortSignal.timeout(20000), headers: { "Content-Type": "application/json", "X-Smtp2go-Api-Key": key }, body: JSON.stringify({ sender: process.env.HASH_MAIL_FROM || process.env.MAIL_DEFAULT_SENDER || "Hash Marketplace <orders@hashforgamers.com>", to, subject: mail.subject, html_body: mail.html, text_body: mail.text }) })
  const body: any = await r.json().catch(() => ({}))
  if (!r.ok || !body?.data?.succeeded) return { status: "failed", error: String(body?.data?.error || body?.data?.failures?.[0] || `SMTP2GO ${r.status}`).slice(0, 500) }
  return { status: "sent" }
