@@ -1,7 +1,7 @@
 import { Modules } from "@medusajs/framework/utils"
 import { createSalesChannelsWorkflow, createApiKeysWorkflow, linkSalesChannelsToApiKeyWorkflow, linkSalesChannelsToStockLocationWorkflow, linkProductsToSalesChannelWorkflow } from "@medusajs/medusa/core-flows"
 import { z } from "zod"
-import { transaction } from "./db"
+import { transaction, db } from "./db"
 import { fail } from "./access"
 
 // Where a listing is sold.
@@ -81,4 +81,21 @@ export async function syncProductChannels(container: any, productId: string, mod
   if (want.includes(audience) && !had.includes(audience)) await linkProductsToSalesChannelWorkflow(container).run({ input: { id, add: [productId] } })
   if (!want.includes(audience) && had.includes(audience)) await linkProductsToSalesChannelWorkflow(container).run({ input: { id, remove: [productId] } })
  }
+}
+
+// One-time: every listing that existed before channels were introduced is sold to both
+// cafes and customers (B2B2C) at its current price. Runs from hash-setup on deploy.
+export async function migrateExistingToB2B2C(container: any) {
+ const { rows: [done] } = await db().query("SELECT 1 FROM hash_migration WHERE id='listings_b2b2c_2026_12'")
+ if (done) return 0
+ const ids = await salesChannels(container, true)
+ const { rows } = await db().query("SELECT product_id FROM hash_listing WHERE NOT ('b2b'=ANY(channels))")
+ const productIds = rows.map((r: any) => r.product_id)
+ for (let i = 0; i < productIds.length; i += 100) {
+  const batch = productIds.slice(i, i + 100)
+  await linkProductsToSalesChannelWorkflow(container).run({ input: { id: ids.b2b!, add: batch } })
+  await db().query("UPDATE hash_listing SET channels=ARRAY['b2c','b2b'] WHERE product_id=ANY($1::text[])", [batch])
+ }
+ await db().query("INSERT INTO hash_migration(id,detail) VALUES('listings_b2b2c_2026_12',$1) ON CONFLICT(id) DO NOTHING", [JSON.stringify({ listings: productIds.length })])
+ return productIds.length
 }
