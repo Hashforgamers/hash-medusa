@@ -202,6 +202,25 @@ export async function migrate() {
   CREATE INDEX IF NOT EXISTS hash_listing_vendor ON hash_listing(vendor_id);
   CREATE INDEX IF NOT EXISTS hash_order_vendor ON hash_order(vendor_id);
   CREATE INDEX IF NOT EXISTS hash_settlement_due ON hash_settlement(status,due_at);
+  ALTER TABLE hash_listing ADD COLUMN IF NOT EXISTS channels text[] NOT NULL DEFAULT '{b2c}';
+  ALTER TABLE hash_order ADD COLUMN IF NOT EXISTS sales_channel text NOT NULL DEFAULT 'b2c';
+  ALTER TABLE hash_order ADD COLUMN IF NOT EXISTS courier_mode text NOT NULL DEFAULT 'hash';
+  ALTER TABLE hash_vendor ADD COLUMN IF NOT EXISTS courier_mode text NOT NULL DEFAULT 'hash' CHECK(courier_mode IN ('hash','own'));
+  ALTER TABLE hash_vendor ADD COLUMN IF NOT EXISTS courier_details jsonb NOT NULL DEFAULT '{}';
+  ALTER TABLE hash_vendor ADD COLUMN IF NOT EXISTS courier_revision integer NOT NULL DEFAULT 0;
+  ALTER TABLE hash_vendor ADD COLUMN IF NOT EXISTS notification_settings jsonb NOT NULL DEFAULT '{}';
+  CREATE TABLE IF NOT EXISTS hash_courier_terms_acceptance (
+    id bigserial PRIMARY KEY, vendor_id text NOT NULL REFERENCES hash_vendor(id), version text NOT NULL,
+    accepted_by text NOT NULL, accepted_email text NOT NULL DEFAULT '', ip text NOT NULL DEFAULT '', user_agent text NOT NULL DEFAULT '',
+    terms jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE IF NOT EXISTS hash_notification (
+    id text PRIMARY KEY, vendor_id text NOT NULL REFERENCES hash_vendor(id), order_id text NOT NULL, kind text NOT NULL,
+    status text NOT NULL DEFAULT 'pending', recipients text[], subject text, attempts integer NOT NULL DEFAULT 0,
+    next_attempt_at timestamptz NOT NULL DEFAULT now(), last_error text, sent_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(order_id,kind)
+  );
+  CREATE INDEX IF NOT EXISTS hash_notification_due ON hash_notification(status,next_attempt_at);
   `)
   await db().query(`
    ALTER TABLE hash_order ADD COLUMN IF NOT EXISTS commercial_snapshot jsonb NOT NULL DEFAULT '{}';

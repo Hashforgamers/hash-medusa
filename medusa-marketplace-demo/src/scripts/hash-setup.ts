@@ -2,6 +2,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { createSalesChannelsWorkflow,createRegionsWorkflow,updateStoresWorkflow,createStockLocationsWorkflow,createShippingProfilesWorkflow,createShippingOptionsWorkflow,linkSalesChannelsToStockLocationWorkflow,createApiKeysWorkflow,linkSalesChannelsToApiKeyWorkflow } from "@medusajs/medusa/core-flows"
 import { migrate, db } from "../lib/hash/db"
 import { createAccount } from "../lib/hash/marketplace"
+import { salesChannels } from "../lib/hash/channels"
 export default async function setup({container}:any) {
  await migrate()
  const storeService=container.resolve(Modules.STORE),fulfillment=container.resolve(Modules.FULFILLMENT),link=container.resolve("link")
@@ -33,6 +34,7 @@ export default async function setup({container}:any) {
   if(!existing.length) await createAccount(container,process.env.HASH_ADMIN_EMAIL,process.env.HASH_ADMIN_PASSWORD,{is_super_admin:true})
   else console.log("Admin email already exists; no permissions or password changed.")
  }
- console.log(JSON.stringify({region_id:region.id,sales_channel_id:channel.id,publishable_key:key.token,portal:"http://localhost:9000/hash-portal"},null,2))
+ const business=await salesChannels(container,true) // B2B channel + "HFG Gaming" publishable key for the gaming apps
+ console.log(JSON.stringify({b2b_sales_channel_id:business.b2b,region_id:region.id,sales_channel_id:channel.id,publishable_key:key.token,portal:"http://localhost:9000/hash-portal"},null,2))
  await db().end()
 }
