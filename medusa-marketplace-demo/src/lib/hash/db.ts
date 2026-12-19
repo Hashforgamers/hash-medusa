@@ -221,6 +221,7 @@ export async function migrate() {
     UNIQUE(order_id,kind)
   );
   CREATE INDEX IF NOT EXISTS hash_notification_due ON hash_notification(status,next_attempt_at);
+  CREATE TABLE IF NOT EXISTS hash_migration (id text PRIMARY KEY, detail jsonb NOT NULL DEFAULT '{}', ran_at timestamptz NOT NULL DEFAULT now());
   `)
   await db().query(`
    ALTER TABLE hash_order ADD COLUMN IF NOT EXISTS commercial_snapshot jsonb NOT NULL DEFAULT '{}';

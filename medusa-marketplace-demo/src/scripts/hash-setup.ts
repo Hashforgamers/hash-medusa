@@ -2,7 +2,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { createSalesChannelsWorkflow,createRegionsWorkflow,updateStoresWorkflow,createStockLocationsWorkflow,createShippingProfilesWorkflow,createShippingOptionsWorkflow,linkSalesChannelsToStockLocationWorkflow,createApiKeysWorkflow,linkSalesChannelsToApiKeyWorkflow } from "@medusajs/medusa/core-flows"
 import { migrate, db } from "../lib/hash/db"
 import { createAccount } from "../lib/hash/marketplace"
-import { salesChannels } from "../lib/hash/channels"
+import { salesChannels, migrateExistingToB2B2C } from "../lib/hash/channels"
 export default async function setup({container}:any) {
  await migrate()
  const storeService=container.resolve(Modules.STORE),fulfillment=container.resolve(Modules.FULFILLMENT),link=container.resolve("link")
@@ -35,6 +35,7 @@ export default async function setup({container}:any) {
   else console.log("Admin email already exists; no permissions or password changed.")
  }
  const business=await salesChannels(container,true) // B2B channel + "HFG Gaming" publishable key for the gaming apps
+ const migrated=await migrateExistingToB2B2C(container);if(migrated)console.log(`Moved ${migrated} existing listings to B2B2C (same price)`)
  console.log(JSON.stringify({b2b_sales_channel_id:business.b2b,region_id:region.id,sales_channel_id:channel.id,publishable_key:key.token,portal:"http://localhost:9000/hash-portal"},null,2))
  await db().end()
 }
