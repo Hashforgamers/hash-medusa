@@ -7,21 +7,21 @@ import { requestAudience, salesChannels, visibleTo, type Audience } from "./chan
 import { emailLayout, mailConfigured, sendMail } from "./mailer"
 import { partnerRecipients, sendPartnerEmail } from "./notifications"
 
-// Minimum order quantity for app and website (B2C) customers. Stored per listing:
+// Minimum order quantity for cafes buying at business (B2B) terms in the dashboard Shop. Stored per listing:
 //  NULL : nobody has answered yet ("missing"); sold with no minimum meanwhile
 //  1    : no minimum
-//  2+   : a customer must buy at least this many of the product, all variants together
-// Cafes buying on the B2B channel and services are not affected.
+//  2+   : a cafe must buy at least this many of the product, all variants together
+// App and website (B2C) customers never have a minimum, and neither do services.
 export const MAX_MIN_QTY = 1000
 export const minQty = z.number().int().min(1).max(MAX_MIN_QTY)
 export const minQtyItems = z.array(z.object({ product_id: z.string().min(1).max(200), min_order_qty: minQty })).min(1).max(500)
   .refine(items => new Set(items.map(i => i.product_id)).size === items.length, "Send each product once")
 const LINK_DAYS = 14
 
-export function minQtyApplies(l: any) { return l.kind === "product" && visibleTo(l.channels, "b2c") }
+export function minQtyApplies(l: any) { return l.kind === "product" && visibleTo(l.channels, "b2b") }
 export function minQtyMissing(l: any) { return minQtyApplies(l) && l.min_order_qty == null }
 /** What a storefront should enforce for this audience. Always a number, 1 when there is no minimum. */
-export function effectiveMinQty(l: any, audience: Audience) { return audience === "b2c" && minQtyApplies(l) ? Number(l.min_order_qty || 1) : 1 }
+export function effectiveMinQty(l: any, audience: Audience) { return audience === "b2b" && minQtyApplies(l) ? Number(l.min_order_qty || 1) : 1 }
 
 export function minQtyIssues(items: any[], listings: any[], audience: Audience) {
   const totals = new Map<string, { title: string, quantity: number }>()
@@ -38,7 +38,7 @@ export function minQtyIssues(items: any[], listings: any[], audience: Audience) 
 }
 
 /**
- * Checked before a payment is created, not when an item is added, so a customer can build the
+ * Checked before a payment is created, not when an item is added, so a cafe can build the
  * quantity up in the cart and a paid cart can never be refused by a minimum that changed later.
  */
 export async function validateMinQty(container: any, cart: any) {
@@ -59,7 +59,7 @@ export async function setMinQty(a: any, items: z.infer<typeof minQtyItems>) {
       const l = rows.find((r: any) => r.product_id === i.product_id)
       if (!l) fail("Product not found", MedusaError.Types.NOT_FOUND)
       own(a, l.vendor_id)
-      if (!minQtyApplies(l)) fail("Minimum order quantity is for physical products sold to app and website customers")
+      if (!minQtyApplies(l)) fail("Minimum order quantity is for physical products sold to gaming cafes (B2B or B2B2C)")
       await c.query("UPDATE hash_listing SET min_order_qty=$2 WHERE product_id=$1", [i.product_id, i.min_order_qty])
       await audit(c, a.id, "min_order_qty_set", i.product_id, { from: l.min_order_qty, to: i.min_order_qty })
     }
@@ -70,7 +70,7 @@ export async function setMinQty(a: any, items: z.infer<typeof minQtyItems>) {
 /* ---------- Ask the partner: a private link that shows only the missing minimums ---------- */
 
 const sha256 = (s: string) => createHash("sha256").update(s, "utf8").digest("hex")
-const MISSING = "l.kind='product' AND 'b2c'=ANY(l.channels) AND l.approval<>'rejected' AND l.min_order_qty IS NULL"
+const MISSING = "l.kind='product' AND 'b2b'=ANY(l.channels) AND l.approval<>'rejected' AND l.min_order_qty IS NULL"
 
 async function missingProducts(container: any, vendorId: string) {
   const { rows } = await db().query(`SELECT l.product_id FROM hash_listing l WHERE l.vendor_id=$1 AND ${MISSING} ORDER BY l.updated_at DESC LIMIT 500`, [vendorId])
@@ -99,7 +99,7 @@ export async function requestMinQty(container: any, a: any, vendorId: string, ba
     ...emailLayout({
       heading: "One quick detail is missing",
       paragraphs: [
-        `Hi ${vendor.name}, tell us the smallest quantity a customer can order for ${products}:`,
+        `Hi ${vendor.name}, tell us the smallest quantity a gaming cafe can order for ${products}:`,
         missing.slice(0, 10).map((p: any) => `• ${p.title}`).join("\n") + (n > 10 ? `\n…and ${n - 10} more` : ""),
         "It takes a minute and you don't need to sign in. Enter 1 if there is no minimum.",
       ],
