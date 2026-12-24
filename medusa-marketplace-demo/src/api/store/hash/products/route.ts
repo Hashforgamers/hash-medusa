@@ -1,4 +1,5 @@
 import { withCatalogOffers } from '../../../../lib/hash/catalog-offers'
+import { effectiveMinQty } from "../../../../lib/hash/min-quantity"
 import { categories, filterCatalogCategory } from '../../../../lib/hash/categories'
 import { db } from "../../../../lib/hash/db"
 import { catalog } from "../../../../lib/hash/marketplace"
@@ -32,5 +33,5 @@ export async function GET(req:any,res:any) {
  const page=selected.map(p=>({...p,pricing:byVariant.get(p.variant_id)?.pricing??null,offers:byVariant.get(p.variant_id)?.offers||[],variants:p.variants.map(v=>({...v,pricing:byVariant.get(v.id)?.pricing??null,offers:byVariant.get(v.id)?.offers||[]}))}))
  const {rows:ratings}=await db().query("SELECT product_id,count(*)::integer AS count,round(avg(rating),2)::float AS average FROM hash_product_review WHERE status='approved' AND product_id=ANY($1::text[]) GROUP BY product_id",[page.map(p=>p.product_id)])
  const summaries=new Map(ratings.map(r=>[r.product_id,{count:r.count,average:r.average}]))
- res.json({audience,products:page.map(({review_note,b2b_price_inr,...p})=>({...p,rating_summary:summaries.get(p.product_id)||{count:0,average:0}})),count:products.length,offset,limit,default_currency_code:"inr",currency_code:currency})
+ res.json({audience,products:page.map(({review_note,b2b_price_inr,...p})=>({...p,min_order_qty:effectiveMinQty(p,audience),rating_summary:summaries.get(p.product_id)||{count:0,average:0}})),count:products.length,offset,limit,default_currency_code:"inr",currency_code:currency})
 }

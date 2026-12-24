@@ -142,7 +142,8 @@ export async function saveProduct(container: any,a: any,b: any) {
       for(const row of rows)await setStock(container,productId,row.stock,variants.find(v=>v.sku===row.sku).id)
     }else await setStock(container,productId,b.stock)
     await syncProductChannels(container,productId,mode,channelIds,previousMode)
-    await c.query("UPDATE hash_listing SET kind=$2,channels=$3 WHERE product_id=$1",[productId,b.kind,mode==="b2b2c"?["b2c","b2b"]:[mode]])
+    // A form that does not send a minimum keeps the stored one.
+    await c.query("UPDATE hash_listing SET kind=$2,channels=$3,min_order_qty=COALESCE($4,min_order_qty) WHERE product_id=$1",[productId,b.kind,mode==="b2b2c"?["b2c","b2b"]:[mode],b.min_order_qty??null])
     await audit(c,a.id,"listing_submitted",productId,{vendor_id:b.vendor_id,channel:mode})
     return { product_id:productId,approval:"pending" }
   })

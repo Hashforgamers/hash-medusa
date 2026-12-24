@@ -221,6 +221,12 @@ export async function migrate() {
     UNIQUE(order_id,kind)
   );
   CREATE INDEX IF NOT EXISTS hash_notification_due ON hash_notification(status,next_attempt_at);
+  ALTER TABLE hash_listing ADD COLUMN IF NOT EXISTS min_order_qty integer CHECK(min_order_qty BETWEEN 1 AND 1000);
+  CREATE TABLE IF NOT EXISTS hash_min_qty_request (
+    id text PRIMARY KEY, vendor_id text NOT NULL UNIQUE REFERENCES hash_vendor(id) ON DELETE CASCADE, token_hash text NOT NULL UNIQUE,
+    requested_by text NOT NULL, sent_to text[] NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz NOT NULL, answered_at timestamptz
+  );
   CREATE TABLE IF NOT EXISTS hash_migration (id text PRIMARY KEY, detail jsonb NOT NULL DEFAULT '{}', ran_at timestamptz NOT NULL DEFAULT now());
   `)
   await db().query(`
