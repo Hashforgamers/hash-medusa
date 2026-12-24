@@ -1,7 +1,8 @@
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "crypto"
 import { db, transaction } from "./db"
 import { buildContractHtml, blankContract, contractFileName, contractReference, ContractInput } from "./contract-template"
-import { emailLayout, mailConfigured, sendMail } from "./mailer"
+import { contractPdf } from "./contract-pdf"
+import { emailLayout, EmailParagraph, mailConfigured, sendMail } from "./mailer"
 import { onboard } from "./marketplace"
 
 // Partner contracts: draft -> sent -> negotiating (follow-ups) -> agreed -> awaiting_partner (Hash signed) -> signed.
@@ -241,6 +242,32 @@ const partnerRecipients = (row: any): string[] => [row.details.contact_email, ..
 
 async function ccFor(row: any): Promise<string[]> { return [...(await teamByIds(row.stakeholder_ids || [])).map((t: any) => t.email), ...(row.cc_emails || [])] }
 
+async function pdfAttachment(row: any, variant: "draft" | "final") {
+  const { html } = await documentHtml(row.id, variant)
+  const suffix = variant === "draft" ? "draft" : row.status === "signed" ? "signed" : "to-sign"
+  return { filename: `${contractFileName(row.details).replace(/-draft$/, "")}-${suffix}.pdf`, content: await contractPdf(html, row.reference), contentType: "application/pdf" }
+}
+
+// What the partner has to do with the draft: check the key terms, send the details we don't have yet, then confirm.
+function draftRequest(d: ContractInput): EmailParagraph[] {
+  const terms = [
+    `Commission: ${d.commission_pct}% on delivered orders. Listing and onboarding are free during the pilot.`,
+    `Pilot: ${d.pilot_days || 30} days${d.start_date ? `, starting ${new Date(`${d.start_date}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}` : ". Tell us the start date that suits you"}.`,
+    d.settlement.trim() && `Payouts: ${d.settlement.trim()}.`,
+  ].filter(Boolean)
+  const needed = ([
+    ["legal_name", "Legal name of the business or proprietor"], ["pan", "PAN"], ["gstin", "GSTIN, if you have one"], ["address", "Registered address, and the pickup address if it's different"],
+    ["signatory_name", "Full name of the person who will sign"], ["signatory_title", "Their designation"], ["contact_phone", "Contact phone number"],
+  ] as Array<[keyof ContractInput, string]>).filter(([k]) => !d[k].trim()).map(([, label]) => label)
+  const steps = ["Read the attached agreement and check the terms above.", ...(needed.length ? ["Send us the missing details listed below."] : []), "Reply \"Agreed\", or tell us what you'd like to change."]
+  return [
+    { title: "Key terms", lines: terms.map(t => `• ${t}`) },
+    { title: "What we need from you", lines: steps.map((t, i) => `${i + 1}. ${t}`) },
+    ...(needed.length ? [{ title: "Missing details", lines: needed.map(t => `• ${t}`) }] : []),
+    "You don't need to print or sign this draft. Once the terms are agreed, we'll email a link to sign online.",
+  ]
+}
+
 export async function sendDraft(by: string, b: { id: string; message?: string }) {
   await ensureContractTables()
   const { rows: [row] } = await db().query("SELECT * FROM hash_contract WHERE id=$1", [b.id])
@@ -248,17 +275,17 @@ export async function sendDraft(by: string, b: { id: string; message?: string })
   if (LOCKED.includes(row.status)) fail("This contract is past the draft stage.", 409, "locked")
   const details = normalizeDetails(row.details)
   if (!details.contact_email.trim()) fail("Add the partner email before sending the draft.")
-  const doc = await documentHtml(b.id, "draft")
+  const attachment = await pdfAttachment(row, "draft")
   const body = emailLayout({
     heading: `Draft pilot agreement for ${details.trading_name || "your business"}`,
     paragraphs: [
       `Hi ${details.signatory_name || details.trading_name || "there"},`,
-      b.message?.trim() || "Please find attached the draft Marketplace Vendor & Brand Pilot Partnership Agreement for your review. Reply to this email with any changes or questions. Once we agree on the terms, we'll send the final agreement for electronic signature.",
+      b.message?.trim() || "Thank you for your interest in selling on Hash Marketplace. The draft pilot agreement is attached as a PDF for your review.",
+      ...draftRequest(details),
       `Reference: ${row.reference}`,
-      "Open the attachment in your browser to read or print it.",
     ],
   })
-  const sent = await sendMail({ to: partnerRecipients(row), cc: await ccFor(row), subject: `Draft agreement: Hash Marketplace pilot — ${details.trading_name || row.reference}`, ...body, attachments: [{ filename: doc.filename, content: doc.html, contentType: "text/html; charset=utf-8" }] })
+  const sent = await sendMail({ to: partnerRecipients(row), cc: await ccFor(row), subject: `Draft agreement: Hash Marketplace pilot — ${details.trading_name || row.reference}`, ...body, attachments: [attachment] })
   return transaction(`contract:${b.id}`, async c => {
     const cur = await load(c, b.id)
     const status = cur.status === "draft" ? "sent" : cur.status
@@ -317,11 +344,11 @@ async function emailSignRequest(row: any, link: string, message?: string) {
     paragraphs: [
       `Hi ${d.signatory_name || d.trading_name},`,
       message?.trim() || `Thank you for agreeing the terms. The final agreement has been signed by ${row.hash_signature?.name} for Hashforgamers Private Limited. Please review and sign it electronically using the button below. We'll email a one-time code to ${mask(d.contact_email)} to confirm it's you.`,
-      `Reference: ${row.reference}. The link expires in 14 days.`,
+      `Reference: ${row.reference}. The link expires in 14 days. The agreement is also attached as a PDF for your records.`,
     ],
     button: { label: "Review and sign", url: link },
   })
-  const sent = await sendMail({ to: partnerRecipients(row), cc: await ccFor(row), subject: `Signature requested: Hash Marketplace pilot agreement — ${d.trading_name}`, ...body })
+  const sent = await sendMail({ to: partnerRecipients(row), cc: await ccFor(row), subject: `Signature requested: Hash Marketplace pilot agreement — ${d.trading_name}`, ...body, attachments: [await pdfAttachment(row, "final")] })
   await db().query(`UPDATE hash_contract SET events=events||$2::jsonb WHERE id=$1`, [row.id, JSON.stringify([event("sign_request_emailed", "system", { to: sent.to, cc: sent.cc })])])
   return sent
 }
@@ -374,11 +401,11 @@ export async function partnerSign(token: string, b: { name: string; title: strin
   })
   if ((signed as any).wrong) fail("That code is not right. Check the latest email and try again.", 400, "otp_wrong")
   // Signed copy to the partner and every Hash stakeholder (best effort; signing already succeeded).
-  const doc = await documentHtml(id, "final")
   const d = normalizeDetails(signed.details)
-  const body = emailLayout({ heading: "Agreement signed", paragraphs: [`The Hash Marketplace pilot agreement (${signed.reference}) is now signed by both parties.`, `Signed for Hash by ${signed.hash_signature?.name}; signed for ${d.trading_name} by ${signed.partner_signature?.name}.`, "The signed copy with its signature certificate is attached. Open it in a browser to print or save as PDF."] })
+  const body = emailLayout({ heading: "Agreement signed", paragraphs: [`The Hash Marketplace pilot agreement (${signed.reference}) is now signed by both parties.`, `Signed for Hash by ${signed.hash_signature?.name}; signed for ${d.trading_name} by ${signed.partner_signature?.name}.`, "The signed copy with its signature certificate is attached as a PDF."] })
   const cc = [...await ccFor(signed), signed.hash_signature?.email].filter(Boolean)
-  await sendMail({ to: partnerRecipients(signed), cc, subject: `Signed: Hash Marketplace pilot agreement — ${d.trading_name}`, ...body, attachments: [{ filename: doc.filename, content: doc.html, contentType: "text/html; charset=utf-8" }] })
+  await pdfAttachment(signed, "final")
+    .then(pdf => sendMail({ to: partnerRecipients(signed), cc, subject: `Signed: Hash Marketplace pilot agreement — ${d.trading_name}`, ...body, attachments: [pdf] }))
     .then(s => db().query(`UPDATE hash_contract SET events=events||$2::jsonb WHERE id=$1`, [id, JSON.stringify([event("signed_copy_emailed", "system", { to: s.to, cc: s.cc })])]))
     .catch(() => undefined)
   // Onboard the partner onto the marketplace now that both parties have signed (best effort; retry from the console).
