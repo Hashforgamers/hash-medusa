@@ -23,7 +23,7 @@ export function notificationView(v: any, ownerEmails: string[] = []) {
 function fallbackEmails(v: any, ownerEmails: string[]) {
  return [...new Set([v.business_details?.support_email, ...ownerEmails].filter(Boolean).map((e: string) => e.toLowerCase()))].slice(0, 5)
 }
-async function recipients(c: any, vendorId: string, kind: "new_order" | "cancellation" | "test") {
+export async function partnerRecipients(c: any, vendorId: string, kind: "new_order" | "cancellation" | "test") {
  const { rows: [v] } = await c.query("SELECT notification_settings,business_details FROM hash_vendor WHERE id=$1", [vendorId])
  if (!v) return []
  const s = v.notification_settings || {}
@@ -71,7 +71,7 @@ export async function queueCancellationEmail(orderId: string) {
  if (o) await db().query("INSERT INTO hash_notification(id,vendor_id,order_id,kind) VALUES($1,$2,$3,'cancellation') ON CONFLICT(order_id,kind) DO NOTHING", [randomUUID(), o.vendor_id, orderId])
 }
 
-async function send(to: string[], mail: { subject: string, html: string, text: string }) {
+export async function sendPartnerEmail(to: string[], mail: { subject: string, html: string, text: string }) {
  const smtp = smtpConfig()
  if (smtp) {
   try { await sendSmtp(smtp, to, mail.subject, mail.text, mail.html); return { status: "sent" } }
@@ -106,9 +106,9 @@ export async function deliverNotifications(container: any, limit = 20) {
  for (const n of rows) {
   let result: any
   try {
-   const to = await recipients(db(), n.vendor_id, n.kind)
+   const to = await partnerRecipients(db(), n.vendor_id, n.kind)
    const mail = to.length ? await render(container, n) : null
-   result = !to.length ? { status: "skipped", error: "No notification email set or this alert is turned off" } : !mail ? { status: "skipped", error: "Order not found" } : { ...(await send(to, mail)), to, subject: mail.subject }
+   result = !to.length ? { status: "skipped", error: "No notification email set or this alert is turned off" } : !mail ? { status: "skipped", error: "Order not found" } : { ...(await sendPartnerEmail(to, mail)), to, subject: mail.subject }
   } catch (e: any) { result = { status: "failed", error: String(e?.message || e).slice(0, 500) } }
   // Back off 1, 2, 4 ... minutes between retries.
   await db().query(`UPDATE hash_notification SET status=$2,last_error=$3,recipients=COALESCE($4,recipients),subject=COALESCE($5,subject),sent_at=CASE WHEN $2='sent' THEN now() ELSE sent_at END,next_attempt_at=now()+make_interval(mins => power(2,attempts-1)::int) WHERE id=$1`,
@@ -119,10 +119,10 @@ export async function deliverNotifications(container: any, limit = 20) {
 
 export async function sendTestEmail(a: any, vendorId: string) {
  own(a, vendorId)
- const to = await recipients(db(), vendorId, "test")
+ const to = await partnerRecipients(db(), vendorId, "test")
  if (!to.length) fail("Add at least one notification email first")
  const { rows: [v] } = await db().query("SELECT name FROM hash_vendor WHERE id=$1", [vendorId])
- const result = await send(to, { subject: "Hash order notifications are working", text: `This is a test from the Hash Partner Console for ${v?.name}. New orders will be sent to: ${to.join(", ")}.`, html: `<p>This is a test from the Hash Partner Console for <b>${esc(v?.name)}</b>.</p><p>New orders will be sent to: ${esc(to.join(", "))}.</p>` })
+ const result = await sendPartnerEmail(to, { subject: "Hash order notifications are working", text: `This is a test from the Hash Partner Console for ${v?.name}. New orders will be sent to: ${to.join(", ")}.`, html: `<p>This is a test from the Hash Partner Console for <b>${esc(v?.name)}</b>.</p><p>New orders will be sent to: ${esc(to.join(", "))}.</p>` })
  await audit(db(), a.id, "notification_test_sent", vendorId, { to, status: result.status })
  if (result.status !== "sent") fail(result.error || "Test email failed")
  return { ok: true, to }

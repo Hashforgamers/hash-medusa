@@ -77,6 +77,14 @@ All paths below are relative to `MEDUSA_BASE_URL`. “Customer” means the link
 | POST | `/store/customers/me/addresses/:id` | Customer | Updated address fields → `{customer}` |
 | DELETE | `/store/customers/me/addresses/:id` | Customer | Deletion result |
 
+### Minimum order quantity
+
+Every product from `/store/hash/products` has `min_order_qty`, always a number. `1` means no minimum. It is the smallest quantity of that product, all variants together, that one app or website order can hold. Cafe (B2B) carts always get `1`.
+
+Start the quantity picker at `min_order_qty` and show it in the cart. Adding fewer to a cart is allowed, so the customer can build it up. `POST /store/payment-collections` and `.../payment-sessions` answer 400 with a message to show as is, such as `Minimum order for Desk Mat is 4. Your cart has 1, so add 3 more.` The rule is checked before payment only, so a paid cart is never refused.
+
+Partners set it in the product form or with **Minimum order** on a listing. Hash staff set it in the super-admin console, or send the partner a private 14-day link (`/hash-minimums/:token`) that can only fill in minimums nobody has set yet. Listings without an answer are sold with no minimum. Setting a minimum does not unpublish a listing.
+
 Cart identifiers must stay scoped to the current account in the frontend. Standard Medusa guest-cart APIs are capability-based, not a private account-data vault: do not leak cart IDs. Do not expose admin order, payout or partner APIs to shoppers.
 
 ## Catalog and image contract

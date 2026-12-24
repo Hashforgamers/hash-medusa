@@ -3,6 +3,7 @@ import { commercialTerms } from '../../../lib/hash/commercial'
 import { categories } from '../../../lib/hash/categories'
 import { deliveryCommand, updateDelivery, tracking, shippingLabel } from '../../../lib/hash/delivery'
 import { readPlans, selectedPlan, planSummary } from "../../../lib/hash/settlement-plans"
+import { minQty, setMinQty } from "../../../lib/hash/min-quantity"
 import { listingChannel } from "../../../lib/hash/channels"
 import { courierCommand, saveCourierSettings, courierView, COURIER_TERMS, COURIER_TERMS_VERSION } from "../../../lib/hash/courier"
 import { notificationCommand, testMailCommand, saveNotificationSettings, sendTestEmail, notificationView, notificationLog } from "../../../lib/hash/notifications"
@@ -24,7 +25,7 @@ const commands = z.discriminatedUnion("action",[
  z.object({action:z.literal("shipping_label"),order_id:id}),
  z.object({action:z.literal("onboard"),name:z.string().min(2).max(150),email:z.string().email().transform(s=>s.toLowerCase()),commission_bps:z.number().int().min(0).max(10000).default(0),payment_mode:z.enum(["hash_collects","vendor_direct"]).default("hash_collects"),payout_details:z.string().max(2000).default(""),business_details:businessSchema.optional(),bank_details:bankSchema.optional(),settlement_plan_id:id.nullable().optional()}),
  z.object({action:z.literal("add_member"),vendor_id:id,email:z.string().email().transform(s=>s.toLowerCase())}),
- z.object({action:z.literal("save_product"),vendor_id:id,product_id:id.optional(),channel:listingChannel.optional(),b2b_price_inr:z.number().positive().max(10000000).nullable().optional(),title:z.string().min(2).max(200),specifications:specValues.optional(),variants:skuRows.optional(),category_ids:z.array(id).max(20).optional(),description:z.string().max(10000).default(""),gallery:z.array(z.object({url:z.string().max(2048).url().refine(s=>s.startsWith("https://")),color:z.string().min(1).max(200).nullable()})).max(30).optional(),thumbnail:z.union([z.string().url().refine(s=>s.startsWith("https://"),"Use an HTTPS image URL"),z.literal("")]).default(""),kind:z.enum(["product","service"]),price_inr:z.number().positive().max(10000000).multipleOf(0.01).optional(),prices:z.array(z.object({currency_code:z.string().regex(/^[a-z]{3}$/),amount:z.number().positive().max(10000000)})).min(1).max(30).optional(),stock:z.number().int().min(0).max(10000000),shipping_package:z.object({weight_g:z.number().positive().max(30000),length_cm:z.number().positive().max(150),width_cm:z.number().positive().max(150),height_cm:z.number().positive().max(150)}).nullable().optional()}),
+ z.object({action:z.literal("save_product"),vendor_id:id,product_id:id.optional(),channel:listingChannel.optional(),min_order_qty:minQty.optional(),b2b_price_inr:z.number().positive().max(10000000).nullable().optional(),title:z.string().min(2).max(200),specifications:specValues.optional(),variants:skuRows.optional(),category_ids:z.array(id).max(20).optional(),description:z.string().max(10000).default(""),gallery:z.array(z.object({url:z.string().max(2048).url().refine(s=>s.startsWith("https://")),color:z.string().min(1).max(200).nullable()})).max(30).optional(),thumbnail:z.union([z.string().url().refine(s=>s.startsWith("https://"),"Use an HTTPS image URL"),z.literal("")]).default(""),kind:z.enum(["product","service"]),price_inr:z.number().positive().max(10000000).multipleOf(0.01).optional(),prices:z.array(z.object({currency_code:z.string().regex(/^[a-z]{3}$/),amount:z.number().positive().max(10000000)})).min(1).max(30).optional(),stock:z.number().int().min(0).max(10000000),shipping_package:z.object({weight_g:z.number().positive().max(30000),length_cm:z.number().positive().max(150),width_cm:z.number().positive().max(150),height_cm:z.number().positive().max(150)}).nullable().optional()}),
  z.object({action:z.literal("review_product"),product_id:id,approval:z.enum(["approved","rejected"]),review_note:z.string().max(1000).default("")}),
  z.object({action:z.literal("vendor_settings"),vendor_id:id,status:z.enum(["active","suspended"]),commission_bps:z.number().int().min(0).max(10000),payment_mode:z.enum(["hash_collects","vendor_direct"]),payout_details:z.string().max(2000),name:z.string().min(2).max(150).optional(),business_details:businessSchema.optional(),bank_details:bankSchema.optional(),settlement_plan_id:id.nullable().optional()}),
  z.object({action:z.literal("verify_otp"),order_id:id,code:z.string().regex(/^\d{6}$/)}),
@@ -33,6 +34,7 @@ const commands = z.discriminatedUnion("action",[
  z.object({action:z.literal("reconcile")}),
  z.object({action:z.literal("review_adjustment"),order_id:id,note:z.string().min(3).max(1000)}),
  z.object({action:z.literal("stock"),product_id:id,variant_id:id.optional(),stock:z.number().int().min(0).max(10000000)}),
+ z.object({action:z.literal("min_order_qty"),product_id:id,min_order_qty:minQty}),
  z.object({action:z.literal("change_password"),current_password:z.string().min(1),new_password:z.string().min(12).max(200)}),
  z.object({action:z.literal("remove_member"),user_id:id})
 ])
@@ -87,6 +89,7 @@ export async function POST(req: MedusaRequest,res: MedusaResponse) {
  case "onboard": result=await onboard(req.scope,a,b); break
  case "add_member": result=await addMember(req.scope,a,b); break
  case "save_product": if(!b.prices&&!b.price_inr&&!b.variants?.length)fail("Provide listing prices");result=await saveProduct(req.scope,a,b); break
+ case "min_order_qty": result=await setMinQty(a,[{product_id:b.product_id,min_order_qty:b.min_order_qty}]);break
  case "review_product": result=await reviewProduct(req.scope,a,b); break
  case "verify_otp": result=await verifyOtp(req.scope,a,b.order_id,b.code); break
  case "record_payout": requireHash(a);result=await recordPayout(req.scope,a,b.settlement_id,b.reference);break
