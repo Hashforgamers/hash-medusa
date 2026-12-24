@@ -7,9 +7,11 @@ import { listContracts, createContract, updateContract, addFollowUp, setStatus, 
 const id = z.string().min(1).max(200)
 const details = z.record(z.string(), z.union([z.string().max(600), z.number()]))
 const ids = z.array(id).max(50)
+const emails = z.array(z.string().trim().email().max(320)).max(20)
+const recipients = { stakeholder_ids: ids.optional(), partner_emails: emails.optional(), cc_emails: emails.optional() }
 const body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("create"), details, vendor_id: id.nullable().optional(), stakeholder_ids: ids.optional() }),
-  z.object({ action: z.literal("update"), id, details: details.optional(), vendor_id: id.nullable().optional(), stakeholder_ids: ids.optional() }),
+  z.object({ action: z.literal("create"), details, vendor_id: id.nullable().optional(), ...recipients }),
+  z.object({ action: z.literal("update"), id, details: details.optional(), vendor_id: id.nullable().optional(), ...recipients }),
   z.object({ action: z.literal("follow_up"), id, note: z.string().trim().min(2).max(2000), next_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), channel: z.enum(["note", "call", "email", "whatsapp", "meeting"]).optional() }),
   z.object({ action: z.literal("set_status"), id, status: z.enum(["negotiating", "agreed", "cancelled"]) }),
   z.object({ action: z.literal("send_draft"), id, message: z.string().max(3000).optional() }),

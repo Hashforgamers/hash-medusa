@@ -28,6 +28,8 @@ export function ensureContractTables() {
       sign_token_hash text, sign_expires_at timestamptz, otp_hash text, otp_expires_at timestamptz, otp_attempts integer NOT NULL DEFAULT 0,
       created_by text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE hash_contract ADD COLUMN IF NOT EXISTS partner_emails jsonb NOT NULL DEFAULT '[]';
+    ALTER TABLE hash_contract ADD COLUMN IF NOT EXISTS cc_emails jsonb NOT NULL DEFAULT '[]';
     CREATE INDEX IF NOT EXISTS hash_contract_vendor ON hash_contract(vendor_id);
     CREATE UNIQUE INDEX IF NOT EXISTS hash_contract_sign_token ON hash_contract(sign_token_hash) WHERE sign_token_hash IS NOT NULL;
   `).then(() => undefined).catch(e => { ready = null; throw e })
@@ -127,7 +129,11 @@ async function validStakeholders(ids?: string[]) {
   return unique
 }
 
-export async function createContract(by: string, b: { details: any; vendor_id?: string | null; stakeholder_ids?: string[] }) {
+const cleanEmails = (list?: string[]) => list && [...new Set(list.map(e => e.trim().toLowerCase()).filter(Boolean))]
+
+type Recipients = { stakeholder_ids?: string[]; partner_emails?: string[]; cc_emails?: string[] }
+
+export async function createContract(by: string, b: { details: any; vendor_id?: string | null } & Recipients) {
   await ensureContractTables()
   const details = normalizeDetails(b.details)
   const stakeholders = (await validStakeholders(b.stakeholder_ids)) || []
@@ -135,15 +141,15 @@ export async function createContract(by: string, b: { details: any; vendor_id?: 
     const vendorId = await validVendor(c, b.vendor_id)
     const id = `hct_${randomUUID()}`
     const ref = contractReference(details).replace(/\/DRAFT$/, `/${id.slice(4, 10).toUpperCase()}`)
-    const { rows: [row] } = await c.query(`INSERT INTO hash_contract(id,reference,vendor_id,details,stakeholder_ids,events,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [id, ref, vendorId, JSON.stringify(details), JSON.stringify(stakeholders), JSON.stringify([event("created", by)]), by])
+    const { rows: [row] } = await c.query(`INSERT INTO hash_contract(id,reference,vendor_id,details,stakeholder_ids,events,created_by,partner_emails,cc_emails) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [id, ref, vendorId, JSON.stringify(details), JSON.stringify(stakeholders), JSON.stringify([event("created", by)]), by, JSON.stringify(cleanEmails(b.partner_emails) || []), JSON.stringify(cleanEmails(b.cc_emails) || [])])
     return publicContract(row, await listTeam())
   })
 }
 
 const LOCKED: ContractStatus[] = ["awaiting_partner", "signed", "cancelled"]
 
-export async function updateContract(by: string, b: { id: string; details?: any; vendor_id?: string | null; stakeholder_ids?: string[] }) {
+export async function updateContract(by: string, b: { id: string; details?: any; vendor_id?: string | null } & Recipients) {
   await ensureContractTables()
   const stakeholders = await validStakeholders(b.stakeholder_ids)
   return transaction(`contract:${b.id}`, async c => {
@@ -151,8 +157,8 @@ export async function updateContract(by: string, b: { id: string; details?: any;
     if (b.details !== undefined && LOCKED.includes(row.status)) fail("This contract is already signed or sent for signature. Cancel it and start a new one to change the terms.", 409, "locked")
     const details = b.details !== undefined ? normalizeDetails(b.details) : row.details
     const vendorId = b.vendor_id !== undefined ? await validVendor(c, b.vendor_id) : row.vendor_id
-    const { rows: [updated] } = await c.query(`UPDATE hash_contract SET details=$2, vendor_id=$3, stakeholder_ids=$4, events=events||$5::jsonb, updated_at=now() WHERE id=$1 RETURNING *`,
-      [b.id, JSON.stringify(details), vendorId, JSON.stringify(stakeholders ?? row.stakeholder_ids), JSON.stringify([event("updated", by)])])
+    const { rows: [updated] } = await c.query(`UPDATE hash_contract SET details=$2, vendor_id=$3, stakeholder_ids=$4, events=events||$5::jsonb, partner_emails=$6, cc_emails=$7, updated_at=now() WHERE id=$1 RETURNING *`,
+      [b.id, JSON.stringify(details), vendorId, JSON.stringify(stakeholders ?? row.stakeholder_ids), JSON.stringify([event("updated", by)]), JSON.stringify(cleanEmails(b.partner_emails) ?? row.partner_emails), JSON.stringify(cleanEmails(b.cc_emails) ?? row.cc_emails)])
     return publicContract(updated, await listTeam())
   })
 }
@@ -229,7 +235,11 @@ function withAppendix(html: string, appendix: string) {
 
 const mask = (email: string) => email.replace(/^(.)(.*)(@.*)$/, (_m, a, b, c) => `${a}${"*".repeat(Math.min(6, b.length))}${c}`)
 
-async function ccFor(row: any) { return (await teamByIds(row.stakeholder_ids || [])).map((t: any) => t.email) }
+// Other partners get the draft, the signing link and the signed copy. The signing code and the marketplace login
+// go only to contact_email, so only the named signatory can sign.
+const partnerRecipients = (row: any): string[] => [row.details.contact_email, ...(row.partner_emails || [])]
+
+async function ccFor(row: any): Promise<string[]> { return [...(await teamByIds(row.stakeholder_ids || [])).map((t: any) => t.email), ...(row.cc_emails || [])] }
 
 export async function sendDraft(by: string, b: { id: string; message?: string }) {
   await ensureContractTables()
@@ -248,7 +258,7 @@ export async function sendDraft(by: string, b: { id: string; message?: string })
       "Open the attachment in your browser to read or print it.",
     ],
   })
-  const sent = await sendMail({ to: [details.contact_email], cc: await ccFor(row), subject: `Draft agreement: Hash Marketplace pilot — ${details.trading_name || row.reference}`, ...body, attachments: [{ filename: doc.filename, content: doc.html, contentType: "text/html; charset=utf-8" }] })
+  const sent = await sendMail({ to: partnerRecipients(row), cc: await ccFor(row), subject: `Draft agreement: Hash Marketplace pilot — ${details.trading_name || row.reference}`, ...body, attachments: [{ filename: doc.filename, content: doc.html, contentType: "text/html; charset=utf-8" }] })
   return transaction(`contract:${b.id}`, async c => {
     const cur = await load(c, b.id)
     const status = cur.status === "draft" ? "sent" : cur.status
@@ -311,7 +321,7 @@ async function emailSignRequest(row: any, link: string, message?: string) {
     ],
     button: { label: "Review and sign", url: link },
   })
-  const sent = await sendMail({ to: [d.contact_email], cc: await ccFor(row), subject: `Signature requested: Hash Marketplace pilot agreement — ${d.trading_name}`, ...body })
+  const sent = await sendMail({ to: partnerRecipients(row), cc: await ccFor(row), subject: `Signature requested: Hash Marketplace pilot agreement — ${d.trading_name}`, ...body })
   await db().query(`UPDATE hash_contract SET events=events||$2::jsonb WHERE id=$1`, [row.id, JSON.stringify([event("sign_request_emailed", "system", { to: sent.to, cc: sent.cc })])])
   return sent
 }
@@ -368,7 +378,7 @@ export async function partnerSign(token: string, b: { name: string; title: strin
   const d = normalizeDetails(signed.details)
   const body = emailLayout({ heading: "Agreement signed", paragraphs: [`The Hash Marketplace pilot agreement (${signed.reference}) is now signed by both parties.`, `Signed for Hash by ${signed.hash_signature?.name}; signed for ${d.trading_name} by ${signed.partner_signature?.name}.`, "The signed copy with its signature certificate is attached. Open it in a browser to print or save as PDF."] })
   const cc = [...await ccFor(signed), signed.hash_signature?.email].filter(Boolean)
-  await sendMail({ to: [d.contact_email], cc, subject: `Signed: Hash Marketplace pilot agreement — ${d.trading_name}`, ...body, attachments: [{ filename: doc.filename, content: doc.html, contentType: "text/html; charset=utf-8" }] })
+  await sendMail({ to: partnerRecipients(signed), cc, subject: `Signed: Hash Marketplace pilot agreement — ${d.trading_name}`, ...body, attachments: [{ filename: doc.filename, content: doc.html, contentType: "text/html; charset=utf-8" }] })
     .then(s => db().query(`UPDATE hash_contract SET events=events||$2::jsonb WHERE id=$1`, [id, JSON.stringify([event("signed_copy_emailed", "system", { to: s.to, cc: s.cc })])]))
     .catch(() => undefined)
   // Onboard the partner onto the marketplace now that both parties have signed (best effort; retry from the console).
