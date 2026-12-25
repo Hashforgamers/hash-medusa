@@ -12,9 +12,9 @@ import { Modules } from "@medusajs/framework/utils"
 import { z } from "zod"
 import { actor, requireHash, own, fail } from "../../../lib/hash/access"
 import { db, audit, transaction } from "../../../lib/hash/db"
-import { loggerFrom, pingListedProducts, pingProducts } from "../../../lib/hash/seo-ping"
+import { loggerFrom, pingListedProducts, pingVendorProducts } from "../../../lib/hash/seo-ping"
 import { onboard, addMember, saveProduct, reviewProduct, catalog, setStock } from "../../../lib/hash/marketplace"
-import { reconcileOrder, reconcileAll, recordPayout, verifyOtp, reviewAdjustment } from "../../../lib/hash/settlements"
+import { reconcileOrder, reconcileAll, recordPayout, markPayoutFailed, verifyOtp, reviewAdjustment } from "../../../lib/hash/settlements"
 import { bankSchema, businessSchema, storedBank, publicVendor } from "../../../lib/hash/vendor-profile"
 const id = z.string().min(1).max(200)
 const commands = z.discriminatedUnion("action",[
@@ -112,16 +112,10 @@ export async function POST(req: MedusaRequest,res: MedusaResponse) {
  });result={ok:true}
  // Suspending or reactivating a vendor unlists or relists every approved product; a rename changes listing pages.
  if(before&&(before.status!==b.status||(b.status==="active"&&b.name&&b.name!==before.name))){
-  const logger=loggerFrom(req.scope)
-  db().query("SELECT l.product_id FROM hash_listing l JOIN product p ON p.id=l.product_id WHERE l.vendor_id=$1 AND l.approval='approved' AND p.status='published' AND p.deleted_at IS NULL",[b.vendor_id])
-   .then(({rows})=>pingProducts(rows.map(r=>r.product_id),logger),e=>logger.warn(`SEO ping lookup failed: ${e.message}`)).catch(()=>{})
+  pingVendorProducts(b.vendor_id,loggerFrom(req.scope))
  }
  break}
- case "payout_failed": {
-  requireHash(a)
-  const {rows:[s]}=await db().query("SELECT * FROM hash_settlement WHERE id=$1",[b.settlement_id]);if(!s)fail("Settlement not found")
-  await transaction(`order:${s.order_id}`,async c=>{const {rowCount}=await c.query("UPDATE hash_settlement SET status='failed',failure_reason=$2 WHERE id=$1 AND status IN ('scheduled','failed')",[b.settlement_id,b.reason]);if(!rowCount)fail("Cannot fail a paid or processing settlement");await audit(c,a.id,"payout_failed",b.settlement_id,{reason:b.reason})});result={ok:true};break
- }
+ case "payout_failed": result=await markPayoutFailed(a,b.settlement_id,b.reason);break
  case "remove_member": {
   const {rows:[m]}=await db().query("SELECT * FROM hash_member WHERE user_id=$1",[b.user_id]);if(!m)fail("Member not found");own(a,m.vendor_id)
   if(!a.superAdmin && (a.role!=="owner" || m.role!=="staff"))fail("Only Hash can remove an owner")

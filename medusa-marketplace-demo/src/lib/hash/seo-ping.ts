@@ -41,3 +41,9 @@ export async function listedProductIds(ids: string[]): Promise<string[]> {
 export function pingListedProducts(ids: string[], logger: Logger = console): void {
   listedProductIds(ids).then(listed => pingProducts(listed, logger), e => logger.warn(`SEO ping lookup failed: ${e?.message || e}`)).catch(() => {})
 }
+
+/** Suspending, reactivating or renaming a partner changes every approved listing page. */
+export function pingVendorProducts(vendorId: string, logger: Logger = console): void {
+  db().query("SELECT l.product_id FROM hash_listing l JOIN product p ON p.id=l.product_id WHERE l.vendor_id=$1 AND l.approval='approved' AND p.status='published' AND p.deleted_at IS NULL", [vendorId])
+    .then(({ rows }) => pingProducts(rows.map(r => r.product_id), logger), e => logger.warn(`SEO ping lookup failed: ${e.message}`)).catch(() => {})
+}
