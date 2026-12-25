@@ -44,7 +44,7 @@ export async function GET(req: MedusaRequest,res: MedusaResponse) {
   const {rows:[o]}=await db().query("SELECT vendor_id FROM hash_order WHERE order_id=$1",[req.query.order_id])
   if(!o)fail("Order not found");own(a,o.vendor_id)
   await reconcileOrder(req.scope,req.query.order_id)
-  const {data:[order]}=await req.scope.resolve("query").graph({entity:"order",fields:["id","display_id","email","currency_code","created_at","items.title","items.quantity","items.unit_price","shipping_address.*"],filters:{id:req.query.order_id}})
+  const {data:[order]}=await req.scope.resolve("query").graph({entity:"order",fields:["id","display_id","email","currency_code","created_at","items.title","items.quantity","items.detail.quantity","items.unit_price","shipping_address.*"],filters:{id:req.query.order_id}})
   res.setHeader("Cache-Control","no-store")
   return res.json({order,tracking:await tracking(req.query.order_id)})
  }
@@ -78,7 +78,7 @@ export async function POST(req: MedusaRequest,res: MedusaResponse) {
  case "shipping_label": {
   let {rows:[o]}=await db().query('SELECT * FROM hash_order WHERE order_id=$1',[b.order_id]);if(!o)fail('Order not found');own(a,o.vendor_id)
   await reconcileOrder(req.scope,b.order_id);o=(await db().query('SELECT * FROM hash_order WHERE order_id=$1',[b.order_id])).rows[0]
-  const {data:[order]}:any=await req.scope.resolve('query').graph({entity:'order',fields:['id','display_id','items.quantity','shipping_address.*'],filters:{id:b.order_id}})
+  const {data:[order]}:any=await req.scope.resolve('query').graph({entity:'order',fields:['id','display_id','items.quantity','items.detail.quantity','shipping_address.*'],filters:{id:b.order_id}})
   if(!order)fail('Order not found');if(o.delivery_kind==='service')fail('Shipping labels are for physical products')
   const {rows:[vendor]}=await db().query('SELECT name,business_details FROM hash_vendor WHERE id=$1',[o.vendor_id])
   const {rows:[shipment]}=await db().query('SELECT parcel,pickup FROM hash_shipment WHERE order_id=$1',[b.order_id]);if(shipment?.parcel?.delivery_address)order.shipping_address=shipment.parcel.delivery_address

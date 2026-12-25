@@ -89,7 +89,7 @@ async function render(container: any, n: any) {
  const { rows: [o] } = await db().query("SELECT * FROM hash_order WHERE order_id=$1", [n.order_id])
  const { rows: [vendor] } = await db().query("SELECT name,courier_details FROM hash_vendor WHERE id=$1", [n.vendor_id])
  if (!o || !vendor) return null
- const { data: [order] } = await container.resolve("query").graph({ entity: "order", fields: ["id", "display_id", "items.title", "items.quantity"], filters: { id: n.order_id } })
+ const { data: [order] } = await container.resolve("query").graph({ entity: "order", fields: ["id", "display_id", "items.title", "items.quantity","items.detail.quantity"], filters: { id: n.order_id } })
  const items = (order?.items || []).map((i: any) => ({ title: i.title, quantity: Number(i.quantity) }))
  if (n.kind === "cancellation") {
   const subject = `Cancellation requested · Hash order ${o.order_id}`

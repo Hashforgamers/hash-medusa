@@ -83,3 +83,23 @@ Validated locally: settings API; currency/region creation and updates; delivery 
 ## Configurable finance extension
 
 See [Hash finance guide](HASH-FINANCE.md) for editable settlement plans, payout connectors, Razorpay customer plans and the subscription API. The fixed 50/50 wording above describes the seeded legacy plan only; new orders use their assigned plan snapshot. Customer recurring plans are standalone billing agreements, not instalment checkout for Medusa carts.
+
+## Energy and caffeinated drinks
+
+`hash:setup` adds the **Energy & Caffeinated Drinks** category (`energy-drinks`) once. After that Operations owns it: a renamed, hidden or deleted category stays that way. The rules below apply to every category that has the `caffeine_mg_per_100ml` specification (`src/lib/hash/drinks.ts`).
+
+- **Partner licence.** In Partners → Manage, enter the 14 digit FSSAI licence number and its expiry date. A drink can be submitted without them but cannot be approved.
+- **Listing checks.** Caffeine 14.5 to 30 mg per 100 ml (FSSAI 2.10.6: 145 to 300 mg per litre), best before at least 45 days away, price not above MRP for the number of cans in the pack, 14 digit FSSAI number from the pack. They run on submit and again on approval.
+- **Caution text.** The "High caffeine" statement and warning are added to the description automatically, so every storefront shows them.
+- **Expired stock.** Payment is refused once the best before date has passed. A payment that was already captured is never blocked.
+- **Packed dimensions.** Enter the size and weight of one can or bottle. A "Pack of 24" option counts as 24 of them. Units are packed side by side when one column would be taller than 150 cm. One Delhivery parcel is still limited to 30 kg.
+
+## Get quotation
+
+Partner console → Get quotation, or Marketplace reports → Get quotation in super admin. Needs an enabled Delhivery connection. Volumetric weight is L × B × H / 5000 and the higher weight is charged. Nothing is booked. **Create order** uses the quoted box and service for a paid order that is Ready to Ship. COD is a price check only because marketplace orders are prepaid. Delivery days come from Delhivery's `expected_tat` endpoint and are left out when it does not answer.
+
+API: `POST /admin/hash/shipping` with `action: "rate_quote"`, or `POST /hash-internal/shipping-quote`.
+
+## Transaction and settlement reports
+
+Partner console → Earnings & reports, or Marketplace reports in super admin (`GET /hash-internal/reports`). Filters: `view=transactions|payouts`, `channel=b2b|b2c`, `vendor_id`, `from` and `through` (India days, last day included), and for settlements `date_basis=order|due|paid` and `status=ready|scheduled|processing|paid|hold|failed`.

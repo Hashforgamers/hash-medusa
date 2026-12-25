@@ -3,6 +3,7 @@ import { commercialTerms } from './commercial'
 import { createHash,randomUUID } from 'crypto'
 import { db,transaction } from './db'
 import { fail } from './access'
+import { packUnits } from './drinks'
 import { delhiveryConfig,delhiveryRequest,estimatePaise } from './delhivery'
 export function cartFingerprint(cart:any){
  const a=cart.shipping_address||{}
@@ -15,11 +16,29 @@ export async function cartShippingVendor(cart:any){
  if(rows.length!==ids.length||new Set(rows.map(r=>r.vendor_id)).size!==1||rows.some(r=>r.status!=='active'||r.approval!=='approved'))fail('Cart must contain approved products from one active vendor')
  return {vendor:rows[0],listings:rows,physical:rows.some(r=>r.kind==='product')}
 }
+/** Smallest box that holds the units side by side, for orders too tall to stack in one column (a case of cans). */
+function gridPack(units:number,l:number,w:number,h:number){
+ let best:any=null
+ for(let a=1;a*l<=150&&a<=units;a++)for(let b=1;b*w<=150&&b<=units;b++){
+  const c=Math.ceil(units/(a*b));if(c*h>150)continue
+  const box={length_cm:a*l,width_cm:b*w,height_cm:c*h},sides=[a*l,b*w,c*h],score=[a*b*c,Math.max(...sides)]
+  if(!best||score[0]<best.score[0]||(score[0]===best.score[0]&&score[1]<best.score[1]))best={box,score}
+ }
+ return best?.box||null
+}
 export function packedEstimate(items:any[],listings:any[]){
- let weight=0,length=0,width=0,height=0
- for(const i of items){const l=listings.find(l=>l.product_id===(i.product_id||i.variant?.product_id||i.product?.id));if(l?.kind==='service')continue;const p=l?.shipping_package,q=Number(i.quantity);if(!p||!['weight_g','length_cm','width_cm','height_cm'].every(k=>Number.isFinite(Number(p[k]))&&Number(p[k])>0)||!Number.isInteger(q)||q<=0)fail('Vendor must add packed unit weight and dimensions to every physical listing');weight+=Number(p.weight_g)*q;length=Math.max(length,Number(p.length_cm));width=Math.max(width,Number(p.width_cm));height+=Number(p.height_cm)*q}
+ let weight=0,length=0,width=0,height=0,units=0,tallest=0
+ for(const i of items){const l=listings.find(l=>l.product_id===(i.product_id||i.variant?.product_id||i.product?.id));if(l?.kind==='service')continue;const p=l?.shipping_package,q=Number(i.quantity);if(!p||!['weight_g','length_cm','width_cm','height_cm'].every(k=>Number.isFinite(Number(p[k]))&&Number(p[k])>0)||!Number.isInteger(q)||q<=0)fail('Vendor must add packed unit weight and dimensions to every physical listing');weight+=Number(p.weight_g)*q;length=Math.max(length,Number(p.length_cm));width=Math.max(width,Number(p.width_cm));height+=Number(p.height_cm)*q;units+=q;tallest=Math.max(tallest,Number(p.height_cm))}
+ if(height>150&&weight<=30000){const box=gridPack(units,length,width,tallest);if(box)return {weight_g:Math.ceil(weight),...box}}
  if(weight>30000||Math.max(length,width,height)>150)fail('This cart exceeds the supported single-parcel size; contact the vendor')
  return {weight_g:Math.ceil(weight),length_cm:length,width_cm:width,height_cm:height}
+}
+/** Listings store the size of one can, so a "Pack of 24" counts as 24 of them when it is packed. */
+export async function countPackUnits(items:any[]){
+ const ids=[...new Set((items||[]).map(i=>i.variant_id||i.variant?.id).filter(Boolean))]
+ if(!ids.length)return items
+ const {rows}=await db().query("SELECT id,metadata->'hash_options'->>'pack_size' AS pack FROM product_variant WHERE id=ANY($1::text[]) AND metadata->'hash_options' ? 'pack_size'",[ids])
+ return items.map(i=>({...i,quantity:Number(i.quantity)*packUnits(rows.find(r=>r.id===(i.variant_id||i.variant?.id))?.pack)}))
 }
 export async function checkoutShippingQuote(cart:any){
  // Medusa 2.10's standalone calculate-price workflow omits currency_code.
@@ -45,7 +64,7 @@ export async function checkoutShippingQuote(cart:any){
   }else if(payer==='customer'){
    const a=cart.shipping_address;if(a?.country_code?.toLowerCase()!=='in'||!/^\d{6}$/.test(a?.postal_code))fail('Add an Indian delivery address to calculate shipping')
    const {rows:[pickup]}=await c.query('SELECT * FROM hash_shipping_pickup WHERE vendor_id=$1',[vendor.vendor_id]);if(!pickup)fail('Vendor pickup location is not configured; contact the vendor')
-   const p=packedEstimate(cart.items,listings),cfg=await delhiveryConfig()
+   const p=packedEstimate(await countPackUnits(cart.items),listings),cfg=await delhiveryConfig()
    const service=await delhiveryRequest(cfg.token,'/c/api/pin-codes/json/?'+new URLSearchParams({filter_codes:a.postal_code}));const pin=service.delivery_codes?.find((p:any)=>String(p.postal_code?.pin)===a.postal_code)?.postal_code;if(pin?.pre_paid!=='Y'||pin.remarks)fail('Delhivery prepaid delivery is unavailable for this pincode')
    amount=estimatePaise(await delhiveryRequest(cfg.token,'/api/kinko/v1/invoice/charges/.json?'+new URLSearchParams({md:'S',ss:'Delivered',d_pin:a.postal_code,o_pin:pickup.pincode,cgm:String(p.weight_g),pt:'Pre-paid',l:String(p.length_cm),b:String(p.width_cm),h:String(p.height_cm),ipkg_type:'box'})))
   }

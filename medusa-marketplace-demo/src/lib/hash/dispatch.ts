@@ -2,7 +2,7 @@ import { createHash } from 'crypto'
 import { dispatchAddress } from './shipping-address'
 import { db,transaction,audit } from './db'
 import { own,fail,requireHash } from './access'
-import { packedEstimate } from './checkout-shipping'
+import { countPackUnits,packedEstimate } from './checkout-shipping'
 import { assertHashCourier } from './courier'
 import { shippingAction,delhiveryConfig,delhiveryRequest,parcelSchema } from './delhivery'
 export function validatePickupDate(date:string,now=Date.now()){
@@ -14,7 +14,7 @@ export async function prepareDispatch(container:any,a:any,orderId:string,edits:a
  if(o.cancellation_request||o.delivery_status!=='ready_to_ship'||o.completed_at||o.canceled_at||o.hold_reason||!o.paid_at)fail('Mark this paid order Ready to Ship first')
  let {rows:[pickup]}=await db().query('SELECT * FROM hash_shipping_pickup WHERE vendor_id=$1',[o.vendor_id]);if(!pickup)fail('Set up the vendor pickup location once in Hash Operations')
  const {rows:[shipment]}=await db().query('SELECT * FROM hash_shipment WHERE order_id=$1',[orderId]);
- const {data:[order]}=await container.resolve('query').graph({entity:'order',fields:['id','display_id','total','items.product_id','items.quantity','shipping_address.*'],filters:{id:orderId}})
+ const {data:[order]}=await container.resolve('query').graph({entity:'order',fields:['id','display_id','total','items.product_id','items.variant_id','items.quantity','items.detail.quantity','shipping_address.*'],filters:{id:orderId}})
  if(!order)fail('Order not found')
  if(shipment&&shipment.status!=='quoted')return {order_id:orderId,pickup:shipment.pickup,shipment,delivery_address:shipment.parcel.delivery_address||order.shipping_address,needs_ewaybill:Number(order.total)>=50000}
  const {rows:listings}=await db().query('SELECT product_id,kind,shipping_package FROM hash_listing WHERE product_id=ANY($1::text[])',[(order.items||[]).map((i:any)=>i.product_id)])
@@ -24,8 +24,8 @@ export async function prepareDispatch(container:any,a:any,orderId:string,edits:a
  if(edits.pickup_address){const address=dispatchAddress.parse(edits.pickup_address);pickup={name:'HASH-'+createHash('sha256').update(JSON.stringify([o.vendor_id,address])).digest('hex').slice(0,24),pincode:address.postal_code,address,vendor_id:o.vendor_id}}
  let measurements:any
  if(edits.packed_parcel)measurements=parcelSchema.pick({weight_g:true,length_cm:true,width_cm:true,height_cm:true}).parse(edits.packed_parcel)
- else{try{measurements=packedEstimate(order.items,listings)}catch{return {order_id:orderId,requires_packed_parcel:true,message:'Enter the actual weight and outer dimensions of this complete packed order. Listing package details are missing or exceed the supported parcel size.'}}}
- const parcel={...measurements,mode:'Surface',invoice:String(order.display_id||orderId),ewaybill:''}
+ else{try{measurements=packedEstimate(await countPackUnits(order.items),listings)}catch{return {order_id:orderId,requires_packed_parcel:true,message:'Enter the actual weight and outer dimensions of this complete packed order. Listing package details are missing or exceed the supported parcel size.'}}}
+ const parcel={...measurements,mode:edits.mode||'Surface',invoice:String(order.display_id||orderId),ewaybill:''}
  const quote=await shippingAction(container,a,{action:'quote',order_id:orderId,parcel,delivery_address:delivery,pickup_override:pickup})
  return {order_id:orderId,pickup,shipment:quote,pickup_suggestion,delivery_address:delivery,needs_ewaybill:Number(order.total)>=50000}
 }

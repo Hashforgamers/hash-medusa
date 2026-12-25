@@ -8,7 +8,10 @@ import { reconcileOrder } from './settlements'
 import { applyShippingFee } from './shipping-fees'
 import { assertHashCourier } from './courier'
 const id=z.string().min(1).max(200)
+const pin=z.string().trim().regex(/^[1-9]\d{5}$/,'Enter a 6 digit pincode')
 export const parcelSchema=z.object({weight_g:z.number().int().positive().max(30000),length_cm:z.number().positive().max(150),width_cm:z.number().positive().max(150),height_cm:z.number().positive().max(150),mode:z.enum(['Surface','Express']),invoice:z.string().trim().min(1).max(50),ewaybill:z.string().regex(/^\d{12}$/).or(z.literal('')).default('')})
+/** A price check only. Nothing is booked or stored, so it needs no order. */
+export const rateQuoteCommand=z.object({action:z.literal('rate_quote'),vendor_id:id.optional(),origin_pin:pin.optional(),destination_pin:pin,cod_paise:z.number().int().min(0).max(5000000).default(0)}).merge(parcelSchema.pick({weight_g:true,length_cm:true,width_cm:true,height_cm:true}))
 export const shippingCommands=z.discriminatedUnion('action',[
  z.object({action:z.literal('wallet_snapshot'),balance_paise:z.number().int().min(-100000000).max(1000000000),minimum_paise:z.number().int().min(0).max(100000000),alert_paise:z.number().int().min(0).max(100000000),account:z.string().trim().min(2).max(150),note:z.string().trim().min(10).max(500)}),
  z.object({action:z.literal('request_cancellation'),order_id:id,reason:z.string().trim().min(5).max(500)}),
@@ -18,7 +21,8 @@ export const shippingCommands=z.discriminatedUnion('action',[
  z.object({action:z.literal('complete_cancellation'),order_id:id,note:z.string().trim().min(5).max(1000),goods_safe:z.literal(true),confirmed:z.literal(true)}),
  z.object({action:z.literal('resolve_cancellation'),order_id:id,accepted:z.boolean(),note:z.string().trim().min(20).max(1000),confirmed:z.literal(true)}),
  z.object({action:z.literal('resolve_dispatch'),kind:z.enum(['location','pickup']),id,note:z.string().trim().min(20).max(1000),outcome:z.enum(['confirmed','absent']),carrier_id:z.string().regex(/^[1-9]\d*$/).optional(),confirmed:z.literal(true)}),
- z.object({action:z.literal('prepare_dispatch'),order_id:id,delivery_address:dispatchAddress.optional(),pickup_address:dispatchAddress.optional(),packed_parcel:parcelSchema.pick({weight_g:true,length_cm:true,width_cm:true,height_cm:true}).optional()}),
+ rateQuoteCommand,
+ z.object({action:z.literal('prepare_dispatch'),order_id:id,mode:z.enum(['Surface','Express']).optional(),delivery_address:dispatchAddress.optional(),pickup_address:dispatchAddress.optional(),packed_parcel:parcelSchema.pick({weight_g:true,length_cm:true,width_cm:true,height_cm:true}).optional()}),
  z.object({action:z.literal('dispatch'),order_id:id,revision:z.number().int().positive(),pickup_date:z.string(),ewaybill:z.string().regex(/^\d{12}$/).or(z.literal('')).default(''),confirmed:z.literal(true)}),
  z.object({action:z.literal('payer'),vendor_id:id,payer:z.enum(['seller','customer']),revision:z.number().int().positive()}),
  z.object({action:z.literal('settings'),token:z.string().trim().min(16).max(1000),revision:z.number().int().nonnegative()}),
@@ -84,7 +88,7 @@ export async function shippingAction(container:any,a:any,b:any){
   await audit(db(),a.id,'carrier_label_generated',b.order_id);return {url}
  }
  await reconcileOrder(container,b.order_id);const o=await ownedOrder(a,b.order_id);eligible(o)
- const {data:[order]}=await container.resolve('query').graph({entity:'order',fields:['id','display_id','total','shipping_address.*','items.title','items.quantity'],filters:{id:b.order_id}})
+ const {data:[order]}=await container.resolve('query').graph({entity:'order',fields:['id','display_id','total','shipping_address.*','items.title','items.quantity','items.detail.quantity'],filters:{id:b.order_id}})
  const savedAddress=b.action==='book'?(await db().query('SELECT parcel FROM hash_shipment WHERE order_id=$1',[b.order_id])).rows[0]?.parcel?.delivery_address:null
  const addr=b.delivery_address||savedAddress||order?.shipping_address
  if(!addr||addr.country_code?.toLowerCase()!=='in'||!/^\d{6}$/.test(addr.postal_code)||!addr.phone||!addr.address_1||!addr.city)fail('A complete Indian shipping address and phone are required')
