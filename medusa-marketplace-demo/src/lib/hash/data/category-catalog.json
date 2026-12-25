@@ -3253,5 +3253,224 @@
         "required": false
       }
     ]
+  },
+  {
+    "handle": "energy-drinks",
+    "name": "Energy & Caffeinated Drinks",
+    "description": "Caffeinated and energy drinks in single cans and multi-packs.",
+    "specifications": [
+      {
+        "key": "brand",
+        "label": "Brand",
+        "type": "text",
+        "choices": [],
+        "unit": "",
+        "filterable": true,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "flavour",
+        "label": "Flavour",
+        "type": "multi",
+        "choices": [
+          "Original",
+          "Berry",
+          "Blue Raspberry",
+          "Cola",
+          "Grape",
+          "Green Apple",
+          "Lemon Lime",
+          "Mango",
+          "Mixed Fruit",
+          "Orange",
+          "Peach",
+          "Pineapple",
+          "Strawberry",
+          "Tropical",
+          "Watermelon",
+          "Other"
+        ],
+        "unit": "",
+        "filterable": true,
+        "variant": true,
+        "required": false
+      },
+      {
+        "key": "pack_size",
+        "label": "Pack size",
+        "type": "select",
+        "choices": [
+          "Single",
+          "Pack of 2",
+          "Pack of 4",
+          "Pack of 6",
+          "Pack of 12",
+          "Pack of 24"
+        ],
+        "unit": "",
+        "filterable": true,
+        "variant": true,
+        "required": false
+      },
+      {
+        "key": "container",
+        "label": "Container",
+        "type": "select",
+        "choices": [
+          "Can",
+          "PET bottle",
+          "Glass bottle",
+          "Tetra pack"
+        ],
+        "unit": "",
+        "filterable": true,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "volume_ml",
+        "label": "Volume of one can or bottle",
+        "type": "number",
+        "choices": [],
+        "unit": "ml",
+        "filterable": false,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "caffeine_mg_per_100ml",
+        "label": "Caffeine",
+        "type": "number",
+        "choices": [],
+        "unit": "mg per 100 ml",
+        "filterable": false,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "sugar_g_per_100ml",
+        "label": "Sugar",
+        "type": "number",
+        "choices": [],
+        "unit": "g per 100 ml",
+        "filterable": false,
+        "variant": false,
+        "required": false
+      },
+      {
+        "key": "sugar_free",
+        "label": "Sugar free",
+        "type": "boolean",
+        "choices": [],
+        "unit": "",
+        "filterable": true,
+        "variant": false,
+        "required": false
+      },
+      {
+        "key": "veg_mark",
+        "label": "Veg / non-veg mark",
+        "type": "select",
+        "choices": [
+          "Vegetarian",
+          "Non-vegetarian"
+        ],
+        "unit": "",
+        "filterable": false,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "ingredients",
+        "label": "Ingredients",
+        "type": "text",
+        "choices": [],
+        "unit": "",
+        "filterable": false,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "allergens",
+        "label": "Allergens",
+        "type": "text",
+        "choices": [],
+        "unit": "",
+        "filterable": false,
+        "variant": false,
+        "required": false
+      },
+      {
+        "key": "nutrition",
+        "label": "Nutrition per 100 ml",
+        "type": "text",
+        "choices": [],
+        "unit": "",
+        "filterable": false,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "mrp_inr",
+        "label": "MRP of one can or bottle",
+        "type": "number",
+        "choices": [],
+        "unit": "\u20b9 including taxes",
+        "filterable": false,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "best_before",
+        "label": "Best before (earliest batch in stock)",
+        "type": "text",
+        "choices": [],
+        "unit": "",
+        "filterable": false,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "country_of_origin",
+        "label": "Country of origin",
+        "type": "text",
+        "choices": [],
+        "unit": "",
+        "filterable": false,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "manufacturer",
+        "label": "Manufacturer or importer, with address",
+        "type": "text",
+        "choices": [],
+        "unit": "",
+        "filterable": false,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "product_fssai_license",
+        "label": "FSSAI licence number printed on the pack",
+        "type": "text",
+        "choices": [],
+        "unit": "",
+        "filterable": false,
+        "variant": false,
+        "required": true
+      },
+      {
+        "key": "storage",
+        "label": "Storage instructions",
+        "type": "text",
+        "choices": [],
+        "unit": "",
+        "filterable": false,
+        "variant": false,
+        "required": false
+      }
+    ]
   }
 ]

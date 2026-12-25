@@ -1,5 +1,6 @@
 import { validateSpecs } from "./specifications"
 import { categories, validateCategoryIds } from './categories'
+import { approvalIssues, drinkIssues, isDrink, mrpIssues, withDrinkCaution } from './drinks'
 import { randomUUID, randomBytes } from "crypto"
 import { Modules } from "@medusajs/framework/utils"
 import { createProductVariantsWorkflow, updateProductOptionsWorkflow, createProductsWorkflow, updateProductVariantsWorkflow } from "@medusajs/medusa/core-flows"
@@ -87,7 +88,15 @@ export async function saveProduct(container: any,a: any,b: any) {
     const ids=category_ids??old?.categories.map(x=>x.id)??[]
     const specs=b.specifications??old?.metadata?.hash_specs??{}
     const rows=b.variants||[]
-    validateSpecs((await categories(container)).filter(x=>ids.includes(x.id)),specs,rows)
+    const selected=(await categories(container)).filter(x=>ids.includes(x.id))
+    validateSpecs(selected,specs,rows)
+    if(isDrink(selected)){
+      if(b.kind!=='product')fail('List drinks as a physical product')
+      const inr=prices.find(p=>p.currency_code==='inr')
+      const issues=[...drinkIssues(specs),...mrpIssues(specs,rows.length?rows:inr?[{price_inr:inr.amount}]:[])]
+      if(issues.length)fail(issues.join('. '))
+      b={...b,description:withDrinkCaution(b.description,specs)}
+    }
     const previous=old?.variants||[]
     const configured=previous.filter(v=>v.metadata?.hash_options)
     if(configured.some(v=>!rows.some(r=>r.id===v.id)))fail("Keep existing SKUs. Set stock to zero to stop selling a combination.")
@@ -167,9 +176,16 @@ export async function reviewProduct(container: any,a: any,b: any) {
   requireHash(a)
   let wasListed=false
   const reviewed=await transaction(`product:${b.product_id}`,async c => {
-    const {rows:[listing]} = await c.query("SELECT l.*,v.status FROM hash_listing l JOIN hash_vendor v ON v.id=l.vendor_id WHERE product_id=$1",[b.product_id])
+    const {rows:[listing]} = await c.query("SELECT l.*,v.status,v.business_details FROM hash_listing l JOIN hash_vendor v ON v.id=l.vendor_id WHERE product_id=$1",[b.product_id])
     if (!listing) fail("Product not found")
     if (b.approval === "approved" && listing.status !== "active") fail("Activate the vendor first")
+    if (b.approval === "approved") {
+      const product=await container.resolve(Modules.PRODUCT).retrieveProduct(b.product_id,{relations:['categories']})
+      if(isDrink(product.categories)){
+        const issues=approvalIssues(product.metadata?.hash_specs||{},listing.business_details)
+        if(issues.length)fail(issues.join('. '))
+      }
+    }
     wasListed=listing.approval==="approved"&&listing.status==="active"
     // Draft first closes access even if publishing or the SQL transaction fails.
     await container.resolve(Modules.PRODUCT).updateProducts(b.product_id,{status:"draft"})
