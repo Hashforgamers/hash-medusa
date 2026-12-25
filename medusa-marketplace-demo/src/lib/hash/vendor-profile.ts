@@ -1,6 +1,8 @@
 import { normalizeState } from './geography'
 import { validDate } from './drinks'
 import { z } from "zod"
+import { audit, transaction } from "./db"
+import { fail, requireHash } from "./access"
 const text = (max=200) => z.string().trim().max(max).default("")
 export const businessSchema = z.object({
  legal_name:text(),contact_name:text(),phone:text(40),support_email:z.union([z.string().email(),z.literal("")]).default(""),
@@ -30,4 +32,16 @@ export function publicVendor(v:any,a:any){
  return {...rest,business_details:business_details||{},payout_details:payout_details||'',bank_summary:bank.account_number?{
  account_holder:bank.account_holder,bank_name:bank.bank_name,account_last4:bank.account_number.slice(-4),currency_code:bank.currency_code,country_code:bank.country_code,
  }:null}
+}
+/** Shows a partner's full bank account, or marks it as checked. Both are written to the audit log with the reason. */
+export async function reviewBank(a:any,b:{vendor_id:string,action:'view'|'verify',revision?:number,note:string}){
+ requireHash(a)
+ return transaction(`vendor:${b.vendor_id}`,async c=>{
+  const {rows:[v]}=await c.query('SELECT bank_details,bank_revision FROM hash_vendor WHERE id=$1',[b.vendor_id])
+  if(!v?.bank_details?.account_number)fail('Partner bank details are incomplete')
+  if(b.action==='verify'&&b.revision!==v.bank_revision)fail('Bank details changed; review the current account again')
+  if(b.action==='verify')await c.query('UPDATE hash_vendor SET bank_verified_at=now(),bank_verified_by=$2 WHERE id=$1',[b.vendor_id,a.id])
+  await audit(c,a.id,b.action==='view'?'bank_details_viewed':'bank_details_verified',b.vendor_id,{note:b.note})
+  return b.action==='view'?{bank_details:v.bank_details,revision:v.bank_revision}:{ok:true}
+ })
 }

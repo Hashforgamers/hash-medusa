@@ -28,6 +28,7 @@
     "test:hash:policy": "node -r ts-node/register scripts/hash-policy-tests.cjs",
     "prebuild": "node scripts/hash-build-portal.cjs",
     "test:hash:refund": "node scripts/hash-refund-smoke.cjs",
+    "test:hash:console": "node scripts/hash-console-check.cjs",
     "test:hash:billing": "node scripts/hash-billing-smoke.cjs"
   },
   "dependencies": {

@@ -5,7 +5,7 @@ import { selectedPlan, allocation, dueDate } from "./settlement-plans"
 import { getPayoutAdapter } from "./payouts"
 import { db, transaction, audit } from "./db"
 import { minorUnits, split, newOtp, matchesOtp } from "./policy"
-import { fail, own } from "./access"
+import { fail, own, requireHash } from "./access"
 
 const orderFields = ["id","sales_channel_id","customer_id","created_at","canceled_at","status","currency_code","total","items.*","items.tax_lines.*","items.adjustments.*","shipping_methods.*","shipping_total","shipping_methods.tax_lines.*","shipping_methods.adjustments.*","credit_lines.*", "payment_collections.payments.data", "payment_collections.payments.captures.*", "payment_collections.payments.refunds.*"]
 export async function reconcileOrder(container: any, id: string) {
@@ -144,6 +144,19 @@ export async function recordPayout(container: any, a: any, id: string, reference
     await c.query("UPDATE hash_settlement SET status=$2,reference=$3,paid_at=now(),failure_reason=NULL,provider='manual' WHERE id=$1",[id,result.status,result.reference])
     await audit(c,a.id,"manual_payout_recorded",id,{ reference:result.reference,amount_paise:s.amount_paise,currency_code:s.currency_code,account_last4:s.bank_details.account_number.slice(-4) })
     return { id,...result }
+  })
+}
+
+/** A bank transfer that did not go through. The settlement can be paid again afterwards. */
+export async function markPayoutFailed(a: any, id: string, reason: string) {
+  requireHash(a)
+  const { rows: [s] } = await db().query("SELECT order_id FROM hash_settlement WHERE id=$1",[id])
+  if (!s) fail("Settlement not found")
+  return transaction(`order:${s.order_id}`,async c => {
+    const { rowCount } = await c.query("UPDATE hash_settlement SET status='failed',failure_reason=$2 WHERE id=$1 AND status IN ('scheduled','failed')",[id,reason])
+    if (!rowCount) fail("Cannot fail a paid or processing settlement")
+    await audit(c,a.id,"payout_failed",id,{reason})
+    return {ok:true}
   })
 }
 
