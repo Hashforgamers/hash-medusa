@@ -30,8 +30,8 @@ main>.panel,main>div>.panel{scroll-margin-top:24px}.panel>.toolbar:first-child{p
 .account-views{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);padding-bottom:10px}.account-views button{background:transparent;border-color:transparent}.account-views button[aria-current=page]{color:#14583e;background:#e6f2eb;border-color:#c3ddce}.account-views button:hover{background:#eff5f1}@media(max-width:760px){.account-views{gap:3px}.account-views button{flex:1;padding:8px 5px;font-size:12px}}
 .channel{display:inline-flex;border-radius:5px;padding:2px 7px;font-size:11px;font-weight:700;letter-spacing:.3px;margin-bottom:5px}.channel.b2b{background:#e4e9fb;color:#34499a}.channel.b2c{background:#fdeedb;color:#8a4d0c}.channel-views{margin-bottom:16px}
 .channel-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.channel-split>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px}.channel-split-top{display:flex;align-items:center;gap:10px;font-size:13px;color:#4c6258}.channel-split-top .channel{margin:0}.channel-split dl{display:flex;flex-wrap:wrap;gap:12px 28px;margin:14px 0 0}.channel-split dt{font-size:12px;color:var(--muted)}.channel-split dd{margin:4px 0 0;font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}.settlement-metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-.quote-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}.quote-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end}.quote-joined{display:flex}.quote-joined input{border-radius:7px 0 0 7px;border-right:0}.quote-joined select{width:84px;border-radius:0 7px 7px 0;background:#f5f8f7}.quote-dimensions{display:flex;align-items:center;gap:10px}.quote-weights{border:1px solid var(--line);border-radius:10px;overflow:hidden}.quote-weights>div{display:flex;justify-content:space-between;gap:16px;padding:12px 16px;font-size:13px}.quote-weights small{display:block;color:var(--muted);margin-top:3px}.quote-weights .chargeable{background:#ecf4f0;border-top:1px solid var(--line)}.quote-weights strong,.quote-card dd,.quote-price{font-variant-numeric:tabular-nums}.quote-results{display:grid;gap:16px}.quote-results>p{margin:0}.quote-card{margin:0;display:grid;gap:14px;padding:20px 22px}.quote-card h3{margin:0;padding:0;border:0;font-size:16px;color:inherit}.quote-card p{margin:4px 0 0;font-size:13px}.quote-card-top{display:flex;justify-content:space-between;gap:16px;align-items:start}.quote-price{font-size:26px;letter-spacing:-.6px}.quote-card dl{margin:0;display:grid;gap:8px}.quote-card dl>div{display:flex;justify-content:space-between;font-size:13px}.quote-card dd{margin:0;font-weight:600}.quote-card details dl{margin-top:12px}.quote-card summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}.quote-total{border-top:1px solid var(--line);padding-top:8px}
-@media(max-width:1100px){.quote-layout{grid-template-columns:minmax(0,1fr)}}@media(max-width:760px){.channel-split,.quote-pair{grid-template-columns:minmax(0,1fr)}}
+.quote-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}.quote-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end}.quote-joined{display:flex}.quote-joined input{border-radius:7px 0 0 7px;border-right:0}.quote-joined select{width:84px;border-radius:0 7px 7px 0;background:#f5f8f7}.quote-dimensions{display:flex;align-items:center;gap:10px}.box-preview{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:18px;align-items:center}.box-drawing{display:block;width:100%;height:auto}.listing-section .box-preview{margin-top:22px}.quote-weights{border:1px solid var(--line);border-radius:10px;overflow:hidden}.quote-weights>div{display:flex;justify-content:space-between;gap:16px;padding:12px 16px;font-size:13px}.quote-weights small{display:block;color:var(--muted);margin-top:3px}.quote-weights .chargeable{background:#ecf4f0;border-top:1px solid var(--line)}.quote-weights strong{white-space:nowrap}.quote-weights strong,.quote-card dd,.quote-price{font-variant-numeric:tabular-nums}.quote-results{display:grid;gap:16px}.quote-results>p{margin:0}.quote-card{margin:0;display:grid;gap:14px;padding:20px 22px}.quote-card h3{margin:0;padding:0;border:0;font-size:16px;color:inherit}.quote-card p{margin:4px 0 0;font-size:13px}.quote-card-top{display:flex;justify-content:space-between;gap:16px;align-items:start}.quote-price{font-size:26px;letter-spacing:-.6px}.quote-card dl{margin:0;display:grid;gap:8px}.quote-card dl>div{display:flex;justify-content:space-between;font-size:13px}.quote-card dd{margin:0;font-weight:600}.quote-card details dl{margin-top:12px}.quote-card summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}.quote-total{border-top:1px solid var(--line);padding-top:8px}
+@media(max-width:1100px){.quote-layout{grid-template-columns:minmax(0,1fr)}}@media(max-width:760px){.box-preview{grid-template-columns:minmax(0,1fr)}.box-preview>div:first-child{max-width:280px;width:100%;margin:auto}.channel-split,.quote-pair{grid-template-columns:minmax(0,1fr)}}
 </style></head><body><div id="app"></div><div id="toast" role="status"></div><dialog id="modal"></dialog><script>
 'use strict';
 const API_BASE=window.HASH_BACKEND_URL||'';
@@ -232,7 +232,7 @@ function deliveryForm(id,t,preset){
 }
 async function dispatchOrder(id,packedParcel,mode){try{
  const {result:d}=await api('/admin/hash/shipping','POST',{action:'prepare_dispatch',order_id:id,...(packedParcel?{packed_parcel:packedParcel}:{}),...(mode?{mode}:{})});
- if(d.requires_packed_parcel){form('Add packed parcel details',[field('notice',d.message+' These measurements apply to this shipment; use Products & services → Edit to save unit measurements for future orders.','heading'),field('weight_g','Total packed weight (grams, maximum 30000)','number'),field('length_cm','Outer length (cm, maximum 150)','number'),field('width_cm','Outer width (cm, maximum 150)','number'),field('height_cm','Outer height (cm, maximum 150)','number')],b=>{const p={weight_g:b.weight_g,length_cm:b.length_cm,width_cm:b.width_cm,height_cm:b.height_cm};if(!Number.isInteger(p.weight_g)||p.weight_g<=0||p.weight_g>30000||['length_cm','width_cm','height_cm'].some(k=>!Number.isFinite(p[k])||p[k]<=0||p[k]>150))throw Error('Enter positive measurements within the displayed limits');setTimeout(()=>dispatchOrder(id,p,mode),0)},'Continue to pickup');return}
+ if(d.requires_packed_parcel){form('Add packed parcel details',[field('notice',d.message+' These measurements apply to this shipment; use Products & services → Edit to save unit measurements for future orders.','heading'),field('weight_g','Total packed weight (grams, maximum 30000)','number'),field('length_cm','Outer length (cm, maximum 150)','number'),field('width_cm','Outer width (cm, maximum 150)','number'),field('height_cm','Outer height (cm, maximum 150)','number')],b=>{const p={weight_g:b.weight_g,length_cm:b.length_cm,width_cm:b.width_cm,height_cm:b.height_cm};if(!Number.isInteger(p.weight_g)||p.weight_g<=0||p.weight_g>30000||['length_cm','width_cm','height_cm'].some(k=>!Number.isFinite(p[k])||p[k]<=0||p[k]>150))throw Error('Enter positive measurements within the displayed limits');setTimeout(()=>dispatchOrder(id,p,mode),0)},'Continue to pickup');const f=$('#modal form'),preview=boxPreview(f,()=>Number(f.elements.weight_g.value));f.querySelector('.error').before(preview.panel);preview.draw();return}
 
  const booked=d.shipment.status!=='quoted';
  if(d.shipment.status==='booking'){toast('Shipment confirmation is under review. Refresh carrier tracking in Delivery & pickup before retrying.');return}
@@ -382,6 +382,7 @@ function styleListingForm(f){
  const packing=section('5. Packed dimensions','Measure one packed unit, including its outer packaging. These details are used for courier booking.',['weight_g','length_cm','width_cm','height_cm'])
  for(const heading of [...f.children].filter(n=>n.tagName==='H3'))heading.remove()
  const error=f.querySelector('.error');error.before(details,media,specifications,pricing,packing)
+ const boxView=boxPreview(f,()=>Number(f.elements.weight_g.value));packing.append(boxView.panel);boxView.draw()
  const toggle=()=>packing.hidden=f.elements.kind.value!=='product';f.elements.kind.addEventListener('change',toggle);toggle()
  f.elements.title.required=true;f.elements.title.placeholder='e.g. Logitech G203 gaming mouse'
  f.elements.description.placeholder='Describe the product, what is included, and anything customers should know.'
@@ -461,6 +462,39 @@ async function loadPromotions(root,offset=0){try{
  const status=p=>p.status!=='active'?p.status:p.campaign?.ends_at&&new Date(p.campaign.ends_at)<=new Date()?'Expired':p.campaign?.starts_at&&new Date(p.campaign.starts_at)>new Date()?'Scheduled':p.campaign?.budget?.limit!=null&&Number(p.campaign.budget.used)>=Number(p.campaign.budget.limit)?'Limit reached':'Active';
  root.replaceChildren(el('div',{class:'notice'},(data.actor.superAdmin?'Manage store and vendor offers. ':'Your offers apply only to your selected listings. Leaving selection empty includes your current listings; future listings require a new offer. ' )+'Create a draft, review the discount and eligible listings, then activate it. Changes affect carts and future orders; completed orders keep their discounts. Vendor settlements use the discounted order value. To change offer terms, deactivate it and create a new code. Customer coupon entry requires the app integration.'),el('section',{class:'panel'},el('div',{class:'toolbar'},el('h2',{},'Promotions · '+s.count),button('Create offer',create,true)),table(['Code / application','Discount / scope','Schedule','Usage','Status','Actions'],s.promotions.map(p=>{const m=p.application_method||{},ids=(m.target_rules||[]).filter(r=>r.attribute==='product_id').flatMap(r=>(r.values||[]).map(v=>v.value));return [el('div',{},p.code,el('small',{},p.is_automatic?'Automatic':'Coupon code'),...(data.actor.superAdmin?[el('small',{},p.vendor_id?vendorName(p.vendor_id):'Hash store offer')]:[])),el('div',{},m.type==='percentage'?Number(m.value)+'%':majorMoney(Number(m.value),m.currency_code||'inr'),el('small',{},(m.currency_code||'All currencies').toUpperCase()+' · '+(ids.length?ids.map(id=>data.products.find(x=>x.product_id===id)?.title||id).join(', '):'All eligible items'))),el('div',{},p.campaign?.starts_at?date(p.campaign.starts_at):'Immediately',el('small',{},p.campaign?.ends_at?'Until '+date(p.campaign.ends_at):'No expiry')),p.campaign?.budget?Number(p.campaign.budget.used||0)+' / '+p.campaign.budget.limit:'Unlimited',badge(status(p)),button(p.status==='active'?'Deactivate':'Activate',()=>form(p.status==='active'?'Deactivate '+p.code:'Activate '+p.code,[field('notice',p.status==='active'?'This stops the offer on recalculated carts. Existing orders retain their discount.':'This enables a real customer discount under the dates, currency and product rules shown. Other eligible offers may combine. Vendor earnings are calculated after discounts.','heading')],()=>save({action:'state',id:p.id,status:p.status==='active'?'inactive':'active',updated_at:p.updated_at}),p.status==='active'?'Deactivate':'Activate'))]})),el('div',{class:'toolbar'},offset>0?button('Previous',()=>loadPromotions(root,Math.max(0,offset-100))):'',offset+100<s.count?button('Next',()=>loadPromotions(root,offset+100)):'')));
  }catch(e){root.replaceChildren(el('p',{class:'error'},e.message),button('Retry',()=>loadPromotions(root,offset)))}}
+/** Drawing of the box, in the proportions typed. Sides without a value show their name, so it is clear which side is which. */
+function boxDrawing(size,active){
+ const names=['Length','Width','Height'],keys=['length_cm','width_cm','height_cm'],typed=keys.map(k=>Number(size[k])>0?Number(size[k]):0)
+ const known=Math.max(...typed),raw=typed.map((n,i)=>n||(known||30)*[1,.7,.5][i]),longest=Math.max(...raw),[l,w,h]=raw.map(n=>Math.max(n,longest*.12))
+ const scale=Math.min(150/(.866*(l+w)),140/(.5*(l+w)+h)),L=l*scale,W=w*scale,H=h*scale
+ const x0=65+(150-.866*(L+W))/2,F=[x0+.866*L,12+(140-.5*(L+W)-H)/2+.5*(L+W)+H]
+ const at=(a,b,c)=>[F[0]+.866*(b-a),F[1]-.5*(a+b)-c],pts=list=>list.map(q=>q.map(n=>n.toFixed(1)).join(',')).join(' ')
+ const svg=(tag,props,text)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(props))n.setAttribute(k,v);if(text!=null)n.textContent=text;return n}
+ const face=(list,fill)=>svg('polygon',{points:pts(list),fill,stroke:'#9a6a3a','stroke-width':'.8','stroke-linejoin':'round'})
+ const root=svg('svg',{viewBox:'0 0 290 205',class:'box-drawing',role:'img','aria-label':'Box: '+names.map((n,i)=>n+' '+(typed[i]?typed[i]+' cm':'not entered')).join(', ')})
+ const t0=L*.44,t1=L*.56,drop=Math.min(H*.35,26)
+ root.append(face([at(0,0,0),at(L,0,0),at(L,0,H),at(0,0,H)],'#c98f56'),face([at(0,0,0),at(0,W,0),at(0,W,H),at(0,0,H)],'#d9a46c'),face([at(0,0,H),at(L,0,H),at(L,W,H),at(0,W,H)],'#ecc695'),
+  svg('polygon',{points:pts([at(t0,0,H),at(t1,0,H),at(t1,W,H),at(t0,W,H)]),fill:'#f7e6cd',opacity:'.85'}),svg('polygon',{points:pts([at(t0,0,H),at(t1,0,H),at(t1,0,H-drop),at(t0,0,H-drop)]),fill:'#e6cfae',opacity:'.85'}))
+ const measure=(i,from,to,dx,dy,anchor)=>{
+  const a=[from[0]+dx*10,from[1]+dy*10],b=[to[0]+dx*10,to[1]+dy*10],on=active===keys[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=(b[1]-a[1])/len*4,ny=-(b[0]-a[0])/len*4,color=on?'#08664f':'#8ba197'
+  for(const [q,r] of [[a,b],[[a[0]-nx,a[1]-ny],[a[0]+nx,a[1]+ny]],[[b[0]-nx,b[1]-ny],[b[0]+nx,b[1]+ny]]])root.append(svg('line',{x1:q[0],y1:q[1],x2:r[0],y2:r[1],stroke:color,'stroke-width':on?2:1.2}))
+  root.append(svg('text',{x:(a[0]+b[0])/2+dx*8,y:(a[1]+b[1])/2+dy*10+4,'text-anchor':anchor,'font-size':'12.5','font-weight':on?'700':'600',fill:on?'#08664f':'#25453b'},typed[i]?typed[i]+' cm':names[i]))
+ }
+ measure(0,at(0,0,0),at(L,0,0),-.5,.866,'end');measure(1,at(0,0,0),at(0,W,0),.5,.866,'start');measure(2,at(0,W,0),at(0,W,H),1,0,'start')
+ return root
+}
+/** Box drawing and chargeable weight, kept in step with the form while the partner types. */
+function boxPreview(f,grams){
+ const kg=g=>(g/1000).toFixed(2)+' kg',drawing=el('div',{}),weights=el('div',{class:'quote-weights'}),panel=el('div',{class:'box-preview form-full'},drawing,weights)
+ let active=''
+ const draw=()=>{
+  const size=Object.fromEntries(['length_cm','width_cm','height_cm'].map(k=>[k,f.elements[k].value])),g=Math.round(grams()),v=Math.round(size.length_cm*size.width_cm*size.height_cm/5)
+  drawing.replaceChildren(boxDrawing(size,active))
+  weights.replaceChildren(...[['Package weight',g,''],['Volumetric weight',v,'L × B × H / 5000'],['Chargeable weight',g&&v?Math.max(g,v):0,'Delhivery bills the higher of the two']].map(([a,n,note],i)=>el('div',{class:i===2?'chargeable':''},el('span',{},a,note?el('small',{},note):''),el('strong',{},n>0?kg(n):'—'))))
+ }
+ f.addEventListener('input',draw);f.addEventListener('focusin',e=>{active=e.target.name;draw()});f.addEventListener('focusout',()=>{active='';draw()})
+ return {panel,draw}
+}
 let quoteDraft={unit:'gm'}
 function quotationPage(root){
  const admin=data.actor.superAdmin,kg=g=>(g/1000).toFixed(2)+' kg'
@@ -468,18 +502,17 @@ function quotationPage(root){
  const unit=el('select',{name:'unit','aria-label':'Weight unit'},el('option',{value:'gm'},'gm'),el('option',{value:'kg'},'kg'));unit.value=quoteDraft.unit
  const vendor=el('select',{name:'vendor_id'},el('option',{value:''},'No partner, I will type the pickup pincode'),data.vendors.map(v=>el('option',{value:v.id},v.name)));vendor.value=quoteDraft.vendor_id||''
  const pinProps={type:'text',maxlength:'6',inputmode:'numeric',pattern:'[1-9][0-9]{5}',title:'6 digit pincode'}
- const f=el('form',{class:'quote-form'}),error=el('div',{class:'error',role:'alert'}),weights=el('div',{class:'quote-weights'}),results=el('div',{class:'quote-results','aria-live':'polite'})
- const submit=el('button',{type:'submit',class:'primary'},'Get quotation')
+ const f=el('form',{class:'quote-form'}),error=el('div',{class:'error',role:'alert'}),results=el('div',{class:'quote-results','aria-live':'polite'})
+ const submit=el('button',{type:'submit',class:'primary'},'Get quotation'),preview=boxPreview(f,()=>grams(read()))
  f.append(el('h2',{},'Package details'),
   ...(admin?[el('label',{},'Partner',vendor)]:[]),
   el('div',{class:'quote-pair'},el('label',{},admin?'Pickup pincode':'Pickup pincode (optional)',input('origin_pin',{...pinProps,placeholder:admin?'':'Your saved pickup'})),el('label',{},'Delivery pincode',input('destination_pin',{...pinProps,required:''}))),
   el('div',{class:'field-label'},el('span',{},'Total shipment weight'),el('div',{class:'quote-joined'},input('weight',{required:'','aria-label':'Total shipment weight'}),unit)),
   el('label',{},'COD amount in ₹ (optional, price check only)',input('cod')),
   el('div',{class:'field-label'},el('span',{},'Box dimensions in cm'),el('div',{class:'quote-dimensions'},...[['length_cm','Length'],['width_cm','Width'],['height_cm','Height']].flatMap(([k,label],i)=>[...(i?[el('span',{'aria-hidden':'true'},'×')]:[]),input(k,{required:'',placeholder:label,'aria-label':label+' in cm'})]))),
-  weights,error,submit)
+  preview.panel,error,submit)
  const read=()=>Object.fromEntries(new FormData(f)),grams=b=>Math.round(Number(b.weight)*(b.unit==='kg'?1000:1))
- const showWeights=()=>{const b=quoteDraft=read(),g=grams(b),v=Math.round(b.length_cm*b.width_cm*b.height_cm/5);weights.hidden=!(g>0&&v>0);if(!weights.hidden)weights.replaceChildren(...[['Package weight',kg(g),''],['Volumetric weight',kg(v),'L × B × H / 5000'],['Chargeable weight',kg(Math.max(g,v)),'Delhivery bills the higher of the two']].map(([a,n,note],i)=>el('div',{class:i===2?'chargeable':''},el('span',{},a,note?el('small',{},note):''),el('strong',{},n))))}
- f.addEventListener('input',()=>{showWeights();results.replaceChildren()})
+ f.addEventListener('input',()=>{quoteDraft=read();results.replaceChildren()})
  f.addEventListener('submit',async e=>{e.preventDefault();const b=read();error.textContent='';results.replaceChildren(el('p',{class:'muted'},'Asking Delhivery for prices…'));submit.disabled=true
   try{
    if(grams(b)>30000)throw Error('One Delhivery parcel can weigh up to 30 kg. Split the order into smaller boxes and check one box at a time.')
@@ -488,7 +521,7 @@ function quotationPage(root){
    results.replaceChildren(el('p',{class:'muted'},result.origin_pin+' to '+result.destination_pin+(result.destination_city?' ('+result.destination_city+')':'')+(result.cod_paise?' · COD '+money(result.cod_paise):' · Prepaid')),...result.options.map(o=>quoteCard(result,o,kg)),el('p',{class:'earnings-caption'},'Live Delhivery estimate including GST. The final courier bill can differ if Delhivery measures the parcel differently.'))
   }catch(e){results.replaceChildren();error.textContent=e.message}finally{submit.disabled=false}
  })
- root.replaceChildren(el('div',{class:'quote-layout'},el('section',{class:'panel'},f),results));showWeights()
+ root.replaceChildren(el('div',{class:'quote-layout'},el('section',{class:'panel'},f),results));preview.draw()
 }
 function quoteCard(q,o,kg){
  const title=el('div',{},el('h3',{},o.mode+' shipping'),el('p',{},o.available&&o.delivery_days?'Delivery in about '+o.delivery_days+(o.delivery_days===1?' day':' days'):o.mode==='Surface'?'By road':'By air'))
