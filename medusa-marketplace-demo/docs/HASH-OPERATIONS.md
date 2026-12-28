@@ -28,6 +28,18 @@ Settings changes are audited. Only Hash super admins can read or change settings
 
 Legacy partners can retain their existing payout notes and add a structured bank account using **Replace bank**. Bank account numbers remain strings so leading zeroes are preserved. Submitted confirmation is discarded after validation. Bank format checks do not verify actual bank-account ownership.
 
+## Partner business profile
+
+Partner owners keep their own details up to date in **Manage → Business profile**: business and contact details, GSTIN, address, and the payout bank account. Changing the bank account needs the owner's current password, resets verification, turns automatic payouts off and emails every owner of the account. Payouts stay blocked until Hash verifies the new account. Partner staff cannot see or change any of it. The trading name, commission and account status stay with Hash.
+
+Both changes are in the audit trail (`vendor_profile_updated`, `bank_details_updated`). The bank entry records only the last four digits.
+
+### FSSAI licence
+
+Owners upload their FSSAI licence as a PDF with its number and expiry date, from Business profile or from the drinks form. The portal shrinks files over 2 MB in the browser before upload (pdf.js, served by the backend at `/hash-portal/pdfjs/`). The backend accepts PDFs up to 2 MB and keeps them in the private database table `hash_vendor_licence`, never at a public URL.
+
+Hash reviews the PDF in the super admin console under **Partners → Manage**. Approval copies the number and expiry date to the partner, which lets drink listings be approved. Rejection needs a reason. The owner is emailed either way. While a renewal is under review the earlier licence keeps counting. Hash can still type a licence in **Partners → Manage** in this portal.
+
 ## Bank review and payouts
 
 Partner lists show only bank name, account ending and currency. Partner staff receive neither bank details nor business/contact or legacy payout notes. Owners can see the masked summary. Only Hash super admins can reveal complete structured bank details, with a review reason recorded in the audit trail.
@@ -51,6 +63,9 @@ All endpoints below require a Medusa admin bearer/session authenticated as Hash 
 - `GET /admin/hash/settings`: store, supported/available currencies, regions, countries, installed payment providers, stock locations and shipping options.
 - `POST /admin/hash/settings`: actions `store`, `add_currency`, `region`, `location`, `shipping`. Body schema: `src/lib/hash/settings.ts`.
 - `POST /admin/hash`: `onboard` and `vendor_settings` accept optional `business_details` and `bank_details`; `save_product` accepts `prices: [{currency_code, amount}]`. Legacy `price_inr` requests still work.
+- `POST /admin/hash` for partner owners, always on their own account: `{action:"vendor_profile",business_details}` and `{action:"vendor_bank",current_password,bank_details}`.
+- `/admin/hash/licence`: `GET` returns the PDF (owners and Hash only), `POST {vendor_id,fssai_license,fssai_expiry,filename,data_url}` sends one for review.
+- `/hash-internal/partners/:id/licence` returns the PDF to the super admin console. `POST /hash-internal/partners` takes `{action:"review_licence",vendor_id,id,decision,note}`.
 - `POST /admin/hash/bank`: `{action:"view",vendor_id,note}` returns `{bank_details,revision}`; `{action:"verify",vendor_id,note,revision}` confirms that exact account revision.
 
 `GET /admin/hash` returns `currencies`, masked `bank_summary` for owners/admin, and `currency_code` on orders and settlements. The bank mutation audit never stores the complete account number. Bank details remain in the private database and authorized review response; never include them in frontend app configuration.

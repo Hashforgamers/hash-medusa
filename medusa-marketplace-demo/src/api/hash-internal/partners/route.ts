@@ -5,6 +5,7 @@ import { onboard } from "../../../lib/hash/marketplace"
 import { internalAuthorized as authorized, consoleActor } from "../../../lib/hash/internal-auth"
 import { fail } from "../../../lib/hash/access"
 import { commercialTerms } from "../../../lib/hash/commercial"
+import { LICENCE_COLUMN, reviewLicence } from "../../../lib/hash/licences"
 import { reviewBank } from "../../../lib/hash/vendor-profile"
 import { loggerFrom, pingVendorProducts } from "../../../lib/hash/seo-ping"
 import { MedusaError } from "@medusajs/framework/utils"
@@ -31,14 +32,15 @@ const termsBody = z.object({
 })
 const viewBankBody = z.object({ action: z.literal("view_bank"), vendor_id: z.string().min(1).max(200), note: z.string().trim().min(3).max(500) })
 const verifyBankBody = viewBankBody.extend({ action: z.literal("verify_bank"), revision: z.number().int().nonnegative() })
-const body = z.discriminatedUnion("action", [onboardBody, statusBody, termsBody, viewBankBody, verifyBankBody])
+const reviewLicenceBody = z.object({ action: z.literal("review_licence"), vendor_id: z.string().min(1).max(200), id: z.string().min(1).max(200), decision: z.enum(["approved", "rejected"]), note: z.string().trim().max(1000).default("") })
+const body = z.discriminatedUnion("action", [reviewLicenceBody, onboardBody, statusBody, termsBody, viewBankBody, verifyBankBody])
 
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   if (!authorized(req, res)) return
   const { rows } = await db().query(`
     SELECT v.id, v.name, v.status, v.commission_bps, v.commercial_terms, v.commercial_revision, v.payment_mode, v.created_at,
       v.business_details->>'legal_name' AS legal_name, v.business_details->>'phone' AS phone,
-      v.business_details->>'city' AS city, coalesce(v.business_details,'{}'::jsonb) AS business_details, (v.bank_details ? 'account_number') AS bank_added, (v.bank_verified_at IS NOT NULL) AS bank_verified,
+      v.business_details->>'city' AS city, coalesce(v.business_details,'{}'::jsonb) AS business_details, (v.bank_details ? 'account_number') AS bank_added, (v.bank_verified_at IS NOT NULL) AS bank_verified, ${LICENCE_COLUMN} AS licence,
       (SELECT u.email FROM hash_member m JOIN "user" u ON u.id=m.user_id AND u.deleted_at IS NULL WHERE m.vendor_id=v.id AND m.role='owner' ORDER BY u.created_at LIMIT 1) AS owner_email,
       (SELECT count(*)::int FROM hash_member m WHERE m.vendor_id=v.id) AS members,
       (SELECT count(*)::int FROM hash_listing l WHERE l.vendor_id=v.id AND l.approval='approved') AS listings_approved,
@@ -66,6 +68,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     return res.json({ result })
   }
   if (b.action === "view_bank" || b.action === "verify_bank") return res.json({ result: await reviewBank(a, { ...b, action: b.action === "view_bank" ? "view" : "verify" } as Parameters<typeof reviewBank>[1]) })
+  if (b.action === "review_licence") return res.json({ result: await reviewLicence(a, b as Parameters<typeof reviewLicence>[1]) })
   if (b.action === "set_terms") {
     await transaction(`vendor:${b.vendor_id}`, async c => {
       const { rows: [before] } = await c.query("SELECT commission_bps,payment_mode FROM hash_vendor WHERE id=$1 FOR UPDATE", [b.vendor_id])

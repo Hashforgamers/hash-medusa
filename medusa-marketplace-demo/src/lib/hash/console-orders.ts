@@ -87,6 +87,7 @@ export async function marketplaceToDo(a: any) {
     db().query(`SELECT
       (SELECT count(*)::int FROM hash_listing l JOIN hash_vendor v ON v.id=l.vendor_id JOIN product p ON p.id=l.product_id AND p.deleted_at IS NULL WHERE l.approval='pending' AND v.status='active') AS products_to_review,
       (SELECT count(*)::int FROM hash_vendor WHERE status='active' AND bank_details ? 'account_number' AND bank_verified_at IS NULL) AS banks_to_verify,
+      (SELECT count(*)::int FROM hash_vendor_licence l JOIN hash_vendor v ON v.id=l.vendor_id WHERE l.status='pending' AND v.status='active') AS licences_to_review,
       (SELECT count(*)::int FROM hash_vendor WHERE status='active' AND business_details->>'fssai_expiry' ~ '^\\d{4}-\\d{2}-\\d{2}$' AND business_details->>'fssai_expiry' <= to_char(now()+interval '30 days','YYYY-MM-DD')) AS licences_expiring`),
     accounts(a, { view: 'payouts', limit: 1 }) as Promise<any>,
   ])

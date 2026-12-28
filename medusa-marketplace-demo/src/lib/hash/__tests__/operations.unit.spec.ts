@@ -12,7 +12,7 @@ describe('partner bank information',()=>{
   for(const a of [{superAdmin:true},{role:'owner'}]){
    const result=publicVendor(v,a);expect(result.bank_details).toBeUndefined();expect(result.bank_summary.account_last4).toBe('5678');expect(JSON.stringify(result)).not.toContain('000012345678')
   }
-  expect(publicVendor(v,{role:'staff'})).toEqual({id:'hv_1',name:'Partner'})
+  expect(publicVendor(v,{role:'staff'})).toEqual({id:'hv_1',name:'Partner',fssai_status:'missing',licence_status:null})
  })
  test('allows a legacy partner with no bank without inventing a bank summary',()=>{expect(publicVendor({id:'hv_1'},{superAdmin:true}).bank_summary).toBeNull()})
 })

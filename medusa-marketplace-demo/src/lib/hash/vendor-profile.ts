@@ -1,8 +1,10 @@
 import { normalizeState } from './geography'
-import { validDate } from './drinks'
+import { fssaiStatus, validDate } from './drinks'
 import { z } from "zod"
-import { audit, transaction } from "./db"
+import { Modules } from "@medusajs/framework/utils"
+import { audit, db, transaction } from "./db"
 import { fail, requireHash } from "./access"
+import { portalUrl, sendPartnerEmail } from "./notifications"
 const text = (max=200) => z.string().trim().max(max).default("")
 export const businessSchema = z.object({
  legal_name:text(),contact_name:text(),phone:text(40),support_email:z.union([z.string().email(),z.literal("")]).default(""),
@@ -26,11 +28,13 @@ export const bankSchema = z.object({
 })
 export function storedBank(bank:any){const {account_number_confirmation,...stored}=bank;return stored}
 export function publicVendor(v:any,a:any){
- const {bank_details,business_details,payout_details,...rest}=v
+ const {bank_details,business_details,payout_details,licence,...rest}=v
+ // Staff write drink listings, so they see whether the licence is valid, and nothing else from the profile.
+ rest.fssai_status=fssaiStatus(business_details);rest.licence_status=licence?.status||null
  if(!a.superAdmin&&a.role!=='owner')return rest
  const bank=bank_details||{}
- return {...rest,business_details:business_details||{},payout_details:payout_details||'',bank_summary:bank.account_number?{
- account_holder:bank.account_holder,bank_name:bank.bank_name,account_last4:bank.account_number.slice(-4),currency_code:bank.currency_code,country_code:bank.country_code,
+ return {...rest,licence:licence||null,business_details:business_details||{},payout_details:payout_details||'',bank_summary:bank.account_number?{
+ account_holder:bank.account_holder,bank_name:bank.bank_name,account_last4:bank.account_number.slice(-4),currency_code:bank.currency_code,country_code:bank.country_code,ifsc:bank.ifsc||'',account_type:bank.account_type,
  }:null}
 }
 /** Shows a partner's full bank account, or marks it as checked. Both are written to the audit log with the reason. */
@@ -44,4 +48,45 @@ export async function reviewBank(a:any,b:{vendor_id:string,action:'view'|'verify
   await audit(c,a.id,b.action==='view'?'bank_details_viewed':'bank_details_verified',b.vendor_id,{note:b.note})
   return b.action==='view'?{bank_details:v.bank_details,revision:v.bank_revision}:{ok:true}
  })
+}
+/** What a partner owner can change about their own business. The trading name, commission and status stay with Hash. */
+export const profileCommand = z.object({action:z.literal('vendor_profile'),business_details:businessSchema})
+export const vendorBankCommand = z.object({action:z.literal('vendor_bank'),current_password:z.string().min(1).max(200),bank_details:bankSchema})
+function requireOwner(a:any){if(a.superAdmin||a.role!=='owner'||!a.vendor_id)fail('Only the partner account owner can change the business profile')}
+export async function saveOwnProfile(a:any,b:z.infer<typeof profileCommand>){
+ requireOwner(a)
+ return transaction(`vendor:${a.vendor_id}`,async c=>{
+  const {rows:[v]}=await c.query('SELECT business_details FROM hash_vendor WHERE id=$1 FOR UPDATE',[a.vendor_id])
+  if(!v)fail('Partner not found')
+  const before=v.business_details||{}
+  // The FSSAI licence changes only through a reviewed upload (licences.ts).
+  const {fssai_license,fssai_expiry,...after}:any=b.business_details
+  const changes=Object.fromEntries(Object.keys(after).filter(k=>(before[k]||'')!==after[k]).map(k=>[k,{from:before[k]||'',to:after[k]}]))
+  await c.query('UPDATE hash_vendor SET business_details=$2 WHERE id=$1',[a.vendor_id,JSON.stringify({...before,...after})])
+  await audit(c,a.id,'vendor_profile_updated',a.vendor_id,{changes})
+  return {ok:true}
+ })
+}
+/** Saves a partner's own payout account. Hash has to verify it again before any payout, and every owner is told by email. */
+export async function saveOwnBank(container:any,a:any,b:z.infer<typeof vendorBankCommand>){
+ requireOwner(a)
+ // An open session alone must not be enough to redirect payouts.
+ const verified=await container.resolve(Modules.AUTH).authenticate('emailpass',{body:{email:a.email,password:b.current_password}})
+ if(!verified.success)fail('Current password is incorrect')
+ const bank=storedBank(b.bank_details),last4=bank.account_number.slice(-4)
+ await transaction(`vendor:${a.vendor_id}`,async c=>{
+  const {rowCount}=await c.query('UPDATE hash_vendor SET bank_details=$2,auto_payout=false,bank_verified_at=NULL,bank_verified_by=NULL,bank_revision=bank_revision+1 WHERE id=$1',[a.vendor_id,JSON.stringify(bank)])
+  if(!rowCount)fail('Partner not found')
+  await audit(c,a.id,'bank_details_updated',a.vendor_id,{by:'partner',account_last4:last4})
+ })
+ // The account is already saved, so a mail problem must not fail or delay the request.
+ void tellOwners(a.vendor_id,last4).catch(e=>console.error('Bank change email failed',e?.message||e))
+ return {ok:true}
+}
+async function tellOwners(vendorId:string,last4:string){
+ const {rows}=await db().query(`SELECT u.email FROM hash_member m JOIN "user" u ON u.id=m.user_id WHERE m.vendor_id=$1 AND m.role='owner' AND u.deleted_at IS NULL`,[vendorId])
+ if(!rows.length)return
+ const text=`The bank account for your Hash payouts was changed to the account ending ${last4}. Payouts start again after Hash verifies it.\n\nIf you did not make this change, change your password at ${portalUrl()}/ and contact Hash straight away.\n`
+ const result=await sendPartnerEmail(rows.map((r:any)=>r.email),{subject:'Your Hash payout bank account was changed',text,html:text.trim().split('\n\n').map(p=>`<p>${p}</p>`).join('')})
+ if(result.status!=='sent')console.warn('Bank change email not sent:',result.error)
 }

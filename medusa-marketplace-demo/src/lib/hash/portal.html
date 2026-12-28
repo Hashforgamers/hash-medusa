@@ -28,6 +28,7 @@ main>.panel,main>div>.panel{scroll-margin-top:24px}.panel>.toolbar:first-child{p
 .audit-detail summary{cursor:pointer;font-size:12px;color:var(--accent);font-weight:600}.audit-detail pre{max-width:460px;max-height:300px;overflow:auto;margin:12px 0 0}.data-actions button.primary{font-weight:650}
 .settlement-policy p{margin:6px 0 0}.earnings-provisional{margin:0;padding:0 24px 20px;font-size:12px;color:#8c5c11}.settlement-explanation{padding:20px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-top:20px}.settlement-explanation h3{margin-top:0}.settlement-explanation p{font-size:13px}
 .account-views{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);padding-bottom:10px}.account-views button{background:transparent;border-color:transparent}.account-views button[aria-current=page]{color:#14583e;background:#e6f2eb;border-color:#c3ddce}.account-views button:hover{background:#eff5f1}@media(max-width:760px){.account-views{gap:3px}.account-views button{flex:1;padding:8px 5px;font-size:12px}}
+.profile-details{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px 28px;margin:0}.profile-details dt{font-size:12px;color:var(--muted);margin-bottom:5px}.profile-details dd{margin:0;font-weight:550;overflow-wrap:anywhere}.profile-details dd.muted{font-weight:400}.profile-details+button{margin-top:20px}.profile-status{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}.profile-status:last-child{margin-bottom:0}.profile-reminder{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.badge.verified{background:#e3f4ea;color:#216046}.badge.pendingreview{background:#fff2d8;color:#7d590b}.badge.missing,.badge.expired{background:#fce9e6;color:#993b31}
 .channel{display:inline-flex;border-radius:5px;padding:2px 7px;font-size:11px;font-weight:700;letter-spacing:.3px;margin-bottom:5px}.channel.b2b{background:#e4e9fb;color:#34499a}.channel.b2c{background:#fdeedb;color:#8a4d0c}.channel-views{margin-bottom:16px}
 .channel-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.channel-split>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px}.channel-split-top{display:flex;align-items:center;gap:10px;font-size:13px;color:#4c6258}.channel-split-top .channel{margin:0}.channel-split dl{display:flex;flex-wrap:wrap;gap:12px 28px;margin:14px 0 0}.channel-split dt{font-size:12px;color:var(--muted)}.channel-split dd{margin:4px 0 0;font-size:17px;font-weight:650;font-variant-numeric:tabular-nums}.settlement-metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .quote-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}.quote-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end}.quote-joined{display:flex}.quote-joined input{border-radius:7px 0 0 7px;border-right:0}.quote-joined select{width:84px;border-radius:0 7px 7px 0;background:#f5f8f7}.quote-dimensions{display:flex;align-items:center;gap:10px}.box-preview{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:18px;align-items:center}.box-drawing{display:block;width:100%;height:auto}.listing-section .box-preview{margin-top:22px}.quote-weights{border:1px solid var(--line);border-radius:10px;overflow:hidden}.quote-weights>div{display:flex;justify-content:space-between;gap:16px;padding:12px 16px;font-size:13px}.quote-weights small{display:block;color:var(--muted);margin-top:3px}.quote-weights .chargeable{background:#ecf4f0;border-top:1px solid var(--line)}.quote-weights strong{white-space:nowrap}.quote-weights strong,.quote-card dd,.quote-price{font-variant-numeric:tabular-nums}.quote-results{display:grid;gap:16px}.quote-results>p{margin:0}.quote-card{margin:0;display:grid;gap:14px;padding:20px 22px}.quote-card h3{margin:0;padding:0;border:0;font-size:16px;color:inherit}.quote-card p{margin:4px 0 0;font-size:13px}.quote-card-top{display:flex;justify-content:space-between;gap:16px;align-items:start}.quote-price{font-size:26px;letter-spacing:-.6px}.quote-card dl{margin:0;display:grid;gap:8px}.quote-card dl>div{display:flex;justify-content:space-between;font-size:13px}.quote-card dd{margin:0;font-weight:600}.quote-card details dl{margin-top:12px}.quote-card summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--accent)}.quote-total{border-top:1px solid var(--line);padding-top:8px}
@@ -198,7 +199,7 @@ function imageField(x,f){
 function credentials(r){setTimeout(()=>{const m=$('#modal');m.replaceChildren(el('h2',{},'Account created'),el('p',{},'Copy these credentials now and share them privately. The user must change the temporary password on first use.'),el('pre',{},'Portal: '+location.origin+'/hash-portal\nEmail: '+r.email+'\nTemporary password: '+r.temporary_password),button('Done',()=>m.close(),true));m.showModal()},30)}
 function password(){form('Change your password',[field('current_password','Current password','password'),field('new_password','New password — at least 12 characters','password')],async b=>{await act({action:'change_password',...b});toast('Password changed')},'Update password')}
 const isDrinkCategory=c=>(c?.specifications||[]).some(d=>d.key==='caffeine_mg_per_100ml')
-function fssaiState(v){const d=v?.business_details||{};if(!d.fssai_license||!d.fssai_expiry)return 'missing';return new Date(d.fssai_expiry+'T23:59:59+05:30')<new Date()?'expired':'valid'}
+function fssaiState(v){return v?.fssai_status||'missing'}
 const sellsDrinks=id=>data.products.some(p=>p.vendor_id===id&&p.specifications?.caffeine_mg_per_100ml!=null)
 function fssaiNote(v){const state=fssaiState(v),d=v.business_details||{};if(state==='missing')return sellsDrinks(v.id)?el('small',{class:'earnings-attention'},'FSSAI licence missing'):'';return el('small',state==='expired'?{class:'earnings-attention'}:{},state==='expired'?'FSSAI licence expired '+day(d.fssai_expiry):'FSSAI '+d.fssai_license+' · until '+day(d.fssai_expiry))}
 function bestBefore(p){const d=p.specifications?.best_before;if(!d||p.specifications.caffeine_mg_per_100ml==null)return '';const left=Math.ceil((new Date(d+'T23:59:59+05:30')-Date.now())/86400000)-1;return el('small',left<45?{class:'earnings-attention'}:{},'Best before '+day(d)+(left<0?' · past date, checkout is blocked':left<45?' · '+left+' days left':''))}
@@ -331,7 +332,7 @@ function listingSpecs(form,product){
    const seller=data.vendors.find(v=>v.id===(form.elements.vendor_id?.value||product?.vendor_id)),licence=fssaiState(seller)
    // Drinks are always goods, and the form starts on Service.
    if(form.elements.kind.value!=='product'){form.elements.kind.value='product';form.elements.kind.dispatchEvent(new Event('change'))}
-   box.append(el('div',{class:'notice'},el('strong',{},'Rules for caffeinated drinks'),el('p',{},'Caffeine must be 14.5 to 30 mg per 100 ml, stock needs at least 45 days before its best before date, and the price cannot be above MRP. If you sell packs, choose Pack size as an option below and enter the packed dimensions of one can or bottle. Hash multiplies them for each pack. Hash adds the caffeine caution to your description for you.'),licence==='valid'?'':el('p',{class:'error'},licence==='expired'?'The FSSAI licence on this account has expired. Hash cannot approve drinks until it is renewed.':'There is no FSSAI licence on this account yet. You can submit the listing, but Hash cannot approve it until the licence number and expiry date are added.')))
+   box.append(el('div',{class:'notice'},el('strong',{},'Rules for caffeinated drinks'),el('p',{},'Caffeine must be 14.5 to 30 mg per 100 ml, stock needs at least 45 days before its best before date, and the price cannot be above MRP. If you sell packs, choose Pack size as an option below and enter the packed dimensions of one can or bottle. Hash multiplies them for each pack. Hash adds the caffeine caution to your description for you.'),licence==='valid'?'':licenceNotice(seller,licence,draw)))
   }
   box.append(specsGrid)
   for(const d of defs.values()){
@@ -402,6 +403,7 @@ const pageInfo={
  'Quotation':['Get quotation','Check Surface and Express delivery prices from the weight and box size, before you book.','calculator'],
  'Courier & alerts':['Courier & order emails','Choose who delivers your orders and where new order emails go.','orders'],
  'Settlements':['Earnings & reports','Track your earnings and download transaction and settlement reports.','wallet'],
+ 'Profile':['Business profile','Keep your business details and payout bank account up to date.','business'],
  'Team':['Team access','Manage the people who can work in your partner account.','users'],
  'Promotions':['Discounts & offers','Create coupon codes and automatic discounts for your products.','tag'],
  'Operations Settings':['Store settings','Manage currencies, markets, fulfillment locations and store policies.','settings'],
@@ -411,7 +413,7 @@ const pageInfo={
 };
 function navIcon(kind){const paths={home:'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',business:'M4 21V3h11v18M15 10h5v11M8 7h3M8 11h3M8 15h3M2 21h20',grid:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',box:'m3 7 9-4 9 4v10l-9 4-9-4Zm0 0 9 4 9-4M12 11v10M7 5l10 4',star:'m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',orders:'M6 3h12v18H6ZM9 7h6M9 11h6M9 15h4',truck:'M3 5h11v12H3ZM14 10h4l3 4v3h-7M5 17v3h3v-3M16 17v3h3v-3',wallet:'M3 6h17v15H3ZM3 6V3h14v3M15 11h6v5h-6Z',users:'M8 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M2 21v-3a6 6 0 0 1 12 0v3M16 4a4 4 0 0 1 0 8M18 15a5 5 0 0 1 4 5v1',tag:'M3 3h9l10 10-9 9L3 12ZM7 7h.01',calculator:'M5 3h14v18H5ZM8 6h8v4H8ZM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01',settings:'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6',code:'m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18'};const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');for(const[k,v]of Object.entries({viewBox:'0 0 24 24',class:'nav-icon',fill:'none',stroke:'currentColor','stroke-width':'1.6','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(k,v);const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[kind]||paths.grid);svg.append(path);return svg}
 function render(){const app=$('#app');app.replaceChildren();const admin=data.actor.superAdmin;
- const groups=[['Workspace',['Overview',...(admin?['Partners']:[])]],['Shop',['Listings',...(admin?['Categories']:[]),'Promotions','Reviews']],['Orders & earnings',['Orders','Quotation','Shipping','Courier & alerts','Settlements']],['Manage',['Team',...(admin?['Operations Settings','Plans & Payouts','Storefront Integration','Activity']:[])]]];
+ const groups=[['Workspace',['Overview',...(admin?['Partners']:[])]],['Shop',['Listings',...(admin?['Categories']:[]),'Promotions','Reviews']],['Orders & earnings',['Orders','Quotation','Shipping','Courier & alerts','Settlements']],['Manage',[...(admin?[]:['Profile']),'Team',...(admin?['Operations Settings','Plans & Payouts','Storefront Integration','Activity']:[])]]];
  const tabs=groups.flatMap(g=>g[1]);if(!tabs.includes(tab))tab='Overview';const info=pageInfo[tab];
  const nav=el('nav',{class:'nav-groups',id:'workspace-navigation','aria-label':admin?'Hash operations':'Partner workspace'},groups.map(([name,items])=>el('div',{},el('div',{class:'nav-heading'},name),el('div',{class:'nav-group'},items.map(t=>{const b=button('',()=>{tab=t;render();$('#page-title')?.focus()});b.append(navIcon(pageInfo[t][2]),el('span',{},pageInfo[t][0]));if(t===tab){b.classList.add('active');b.setAttribute('aria-current','page')}return b})))));
  const toggle=button('Menu',()=>{const open=nav.classList.toggle('is-open');toggle.setAttribute('aria-expanded',String(open));toggle.textContent=open?'Close menu':'Menu'});toggle.className='mobile-menu';toggle.setAttribute('aria-controls','workspace-navigation');toggle.setAttribute('aria-expanded','false');
@@ -424,6 +426,7 @@ if(tab==='Reviews'){const section=el('div',{},'Loading customer reviews…');mai
 if(tab==='Promotions'){const section=el('div',{},'Loading promotions…');main.append(section);loadPromotions(section)}
 if(tab==='Overview'){if(!admin){const terms=data.vendors.find(v=>v.id===data.actor.vendor_id)?.effective_commercial;if(terms?.version)main.append(el('div',{class:'notice'},'Hash Founding Partner Program · '+terms.commission_bps/100+'% commission · '+money(terms.platform_fee_minor,'inr')+' customer platform fee (GST inclusive) · '+(terms.gateway_payer==='vendor'?'Vendor pays verified gateway costs. ':'Hash pays gateway costs. ')+'Pilot ends '+date(terms.pilot_end)+'. '+(terms.phase==='pilot_expired_review_required'?'Your pilot rate continues while Hash reviews your next agreement.':'')))}const due=data.settlements.filter(s=>['due','failed'].includes(s.display_status)&&!s.hold_reason&&!s.payout_block_reason),paid=data.settlements.filter(s=>s.status==='paid');main.append(el('div',{class:'cards'},[[admin?'Active partners':'Orders to prepare',admin?data.vendors.filter(v=>v.status==='active').length:data.orders.filter(o=>!o.canceled_at&&!o.cancellation_request&&!o.hold_reason&&o.paid_at&&['placed','accepted','processing'].includes(o.delivery_status||'placed')).length],['Live products & services',data.products.filter(p=>p.approval==='approved'&&p.status==='published').length],['Due for payout',totals(due)],['Total paid',totals(paid)]].map(([l,v])=>el('div',{class:'card'},el('div',{class:'label'},l),el('div',{class:'value'},v)))),panel(admin?'Partner payout schedule':'How you get paid',null,el('div',{class:'flow'},el('div',{},badge('1 · Payment'),el('h2',{},data.policy.plan.capture_bps?(data.policy.plan.capture_bps/100)+'% after payment':'Payment received'),el('p',{},data.policy.plan.capture_bps?data.policy.plan.capture_delay+' '+(data.policy.plan.day_type==='business'?'business ':'calendar ')+(data.policy.plan.capture_delay===1?'day':'days')+' after full payment is received.':'This plan releases earnings after successful completion.')),el('div',{},badge('2 · Customer OTP'),el('h2',{},data.policy.plan.capture_bps<10000?(100-data.policy.plan.capture_bps/100)+'% after completion':'Confirm delivery'),el('p',{},data.policy.plan.capture_bps<10000?data.policy.plan.completion_delay+' '+(data.policy.plan.day_type==='business'?'business ':'calendar ')+(data.policy.plan.completion_delay===1?'day':'days')+' after delivery or service completion is verified with the customer’s OTP.':'Verify the customer’s OTP after delivery or service completion. No additional payout is due at this step.')),el('div',{},badge('3 · Payout'),el('h2',{},admin?'Configured payout method':'Payment to your bank'),el('p',{},admin?'Record a bank transfer or use an enabled payout provider.': 'Hash processes eligible payouts to your verified bank account. Track dates and payment references in Earnings & reports.')))),panel('Recent orders',button('View orders',()=>{tab='Orders';render()}),table(['Order','Vendor','Value','Completion'],data.orders.slice(0,6).map(o=>[el('div',{},channelBadge(o.sales_channel),el('div',{},o.order_id)),vendorName(o.vendor_id),money(o.total_paise,o.currency_code),badge(o.canceled_at?'Canceled':o.cancellation_request?'Cancellation review':o.completed_at?'Completed':deliveryName(o.delivery_status||'placed'))]))));}
 if(tab==='Overview')dashboardTasks(main,admin);
+if(tab==='Overview'&&!admin)profileReminder(main);
 if(tab==='Partners'){main.append(el('div',{class:'notice'},'Bank details are masked here. Hash administrators can review the full account with an audit reason. Saving a replacement account resets verification.'),panel('Partner businesses',button('Add partner',()=>partnerForm(),true),table(['Business','Status','Commission','Bank account','Actions'],data.vendors.map(v=>[el('div',{},v.name,el('small',{},v.business_details?.legal_name||v.id),fssaiNote(v)),badge(v.status),el('div',{},((v.effective_commercial?.commission_bps??v.commission_bps)/100)+'%',el('small',{},v.effective_commercial?.phase==='existing'?'Current agreement':(v.effective_commercial?.phase||'').replaceAll('_',' '))),v.bank_summary?el('div',{},v.bank_summary.bank_name+' · •••• '+v.bank_summary.account_last4,el('small',{},v.bank_summary.currency_code.toUpperCase()),badge(v.bank_verified_at?'verified':'pending review')):'Not provided',el('div',{},button('Manage',()=>partnerForm(v)),button('Pricing & pilot',()=>commercialForm(v)),button('Payout automation',()=>automationForm(v)),button('Replace bank',()=>replaceBank(v)),...(v.bank_summary?[button('Review bank',()=>reviewBank(v))]:[]))]))));}
 if(tab==='Categories'){const root=el('div',{},el('p',{},'Loading categories…'));main.append(root);loadCategories(root);}
 if(tab==='Listings'){main.append(panel('Products & services',button('Add product or service',()=>productForm(),true),table(['Listing','Vendor','Price','Stock','Review','Actions'],data.products.map(p=>[el('div',{},...(p.thumbnail?[el('img',{src:p.thumbnail,alt:p.title,loading:'lazy',style:'width:64px;height:64px;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px'})]:[]),p.title,el('small',{},p.kind+' · '+({b2b:'B2B · gaming cafes',b2b2c:'B2B2C · cafes + customers'}[p.channel]||'B2C · app & website')+' · '+p.product_id),el('small',{},(p.categories||[]).map(c=>c.name).join(' · ')||'Uncategorized'),bestBefore(p)),vendorName(p.vendor_id),el('div',{},(p.prices||[]).map(x=>majorMoney(x.amount,x.currency_code)).join(' · '),p.b2b_price_inr?el('small',{},'Business '+majorMoney(p.b2b_price_inr,'inr')):''),el('div',{},p.available+' available / '+p.stock,...(p.kind==='product'&&['b2b','b2b2c'].includes(p.channel)?[el('small',{},p.min_order_qty==null?'Cafe minimum not set':p.min_order_qty>1?'Cafe minimum '+p.min_order_qty:'No cafe minimum')]:[])),el('div',{},badge(p.approval),el('small',{},p.review_note)),el('div',{},button('Edit',()=>productForm(p)),...(p.kind==='product'&&['b2b','b2b2c'].includes(p.channel)?[button(p.min_order_qty==null?'Set minimum order':'Minimum order',()=>{form('Minimum order quantity',[field('notice','The smallest quantity a gaming cafe can buy of '+p.title+'. Enter 1 for no minimum. App and website customers can still buy any quantity. This applies straight away, without a new review.','heading'),field('min_order_qty','Minimum order quantity','number',p.min_order_qty??'')],b=>act({action:'min_order_qty',product_id:p.product_id,...b}));const i=$('#modal form').elements.min_order_qty;i.min='1';i.max='1000';i.step='1';i.required=true})]:[]),button('Update stock',()=>p.variants?.some(v=>Object.keys(v.options).length)?skuStock(p):form('Update stock',[field('stock','Total stocked quantity (including reserved)','number',p.stock)],b=>act({action:'stock',product_id:p.product_id,...b}))),...(admin?[button('Review',()=>form('Review '+p.title,[field('approval','Decision','select','approved',[['approved','Approve and publish'],['rejected','Reject / unpublish']]),field('review_note','Review note','textarea',p.review_note)],b=>act({action:'review_product',product_id:p.product_id,...b})))]:[]))]))));}
@@ -432,6 +435,7 @@ if(tab==='Settlements'){const root=el('div',{});main.append(root);loadAccounts(r
 if(tab==='Courier & alerts')courierAndAlerts(main,panel,admin);
 if(tab==='Quotation'){const root=el('div',{});main.append(root);quotationPage(root)}
 if(tab==='Shipping'){const root=el('div',{},el('p',{},'Loading shipping…'));main.append(root);loadShipping(root);}
+if(tab==='Profile')businessProfile(main,panel);
 if(tab==='Team'){const can=admin||data.actor.role==='owner';main.append(panel('Company access',can?button('Add team member',()=>form('Create staff account',[field('vendor_id','Company','select',data.actor.vendor_id||data.vendors[0]?.id,data.vendors.map(v=>[v.id,v.name])),field('email','Staff email','email')],async b=>credentials(await act({action:'add_member',...b})),'Create account'),true):null,table(['Email','Company','Role','Actions'],data.members.map(m=>[m.email,vendorName(m.vendor_id),badge(m.role),can&&(admin||m.role==='staff')?button('Remove access',()=>form('Remove access for '+m.email,[],()=>act({action:'remove_member',user_id:m.user_id}),'Remove access')):'—']))));}
 if(tab==='Plans & Payouts'){const root=el('div',{},el('p',{},'Loading plans…'));main.append(root);loadFinance(root);}
 if(tab==='Operations Settings'){const root=el('div',{},el('p',{},'Loading operations settings…'));main.append(root);loadOperations(root);}
@@ -583,6 +587,127 @@ function partnerForm(v){form(v?'Manage '+v.name:'Onboard a partner',[
  ],async b=>{b.settlement_plan_id=b.settlement_plan_id||null;b.business_details=grouped(b,'business');b.business_details.country_code=b.business_details.country_code.toLowerCase();if(!v){b.bank_details=normalizeBank(grouped(b,'bank'))}const result=await act({action:v?'vendor_settings':'onboard',...(v?{vendor_id:v.id}:{}),...b});if(!v)credentials(result);else toast('Partner updated')},v?'Save partner':'Create partner account')}
 function normalizeBank(b){for(const k of ['country_code','currency_code'])b[k]=b[k].trim().toLowerCase();for(const k of ['ifsc','swift','iban'])b[k]=b[k].replace(/\s/g,'').toUpperCase();return b}
 function replaceBank(v){form('Replace bank account · '+v.name,[field('bank_notice','Enter the complete new account. Saving resets bank verification.','heading'),...bankFields()],async b=>{await act({action:'vendor_settings',vendor_id:v.id,status:v.status,commission_bps:v.commission_bps,payment_mode:v.payment_mode,payout_details:v.payout_details||'',bank_details:normalizeBank(grouped(b,'bank'))});toast('Bank account saved. Review and verify before payouts.')},'Save bank account')}
+// Partner's own profile. Hash keeps the trading name, commission and status.
+const ownVendor=()=>data.vendors.find(v=>v.id===data.actor.vendor_id)
+function profileMissing(v){
+ const d=v.business_details||{},licence=fssaiState(v)
+ return [...[['legal_name','registered legal name'],['contact_name','contact person'],['phone','contact phone'],['support_email','business email'],['tax_id','GSTIN'],['address_line1','address'],['city','city'],['state','state'],['postal_code','postal code']].filter(([k])=>!d[k]).map(x=>x[1]),
+  ...(sellsDrinks(v.id)&&licence!=='valid'&&v.licence?.status!=='pending'?[licence==='expired'?'a current FSSAI licence':'FSSAI licence']:[])]
+}
+function profileReminder(main){
+ const v=ownVendor();if(!v||data.actor.role!=='owner')return
+ const missing=profileMissing(v);if(v.bank_summary&&!missing.length)return
+ const text=!v.bank_summary?'Add your bank account so Hash can pay you.'+(missing.length?' Your business details are incomplete too.':''):'Your business profile is incomplete.'
+ main.querySelector('header').after(el('div',{class:'notice profile-reminder'},el('span',{},text),button('Open business profile',()=>{tab='Profile';render();$('#page-title')?.focus()},true)))
+}
+function detailList(rows){return el('dl',{class:'profile-details'},rows.map(([k,v])=>el('div',{},el('dt',{},k),el('dd',v?{}:{class:'muted'},v||'Not added'))))}
+function businessProfile(main,panel){
+ const v=ownVendor();if(!v)return
+ if(data.actor.role!=='owner'){main.append(el('div',{class:'notice'},'Only the account owner can see and change the business profile and bank account.'));return}
+ const d=v.business_details||{},b=v.bank_summary,missing=profileMissing(v)
+ const country=(data.countries||[]).find(c=>c.code===(d.country_code||'in'))?.name||'India'
+ if(missing.length)main.append(el('div',{class:'notice'},'Still to add: '+missing.join(', ')+'.'))
+ main.append(panel('Payout bank account',button(b?'Change bank account':'Add bank account',()=>ownBankForm(v),true),el('div',{},
+  el('div',{class:'profile-status'},badge(!b?'missing':v.bank_verified_at?'verified':'pending review'),el('span',{},!b?'Hash cannot pay you until you add a bank account.':v.bank_verified_at?'Payouts go to this account.':'Hash is checking this account. Payouts start once it is verified.')),
+  b?detailList([['Account holder',b.account_holder],['Bank',b.bank_name],['Account number','•••• '+b.account_last4],...(b.ifsc?[['IFSC',b.ifsc]]:[]),['Account type',b.account_type?b.account_type[0].toUpperCase()+b.account_type.slice(1):''],['Payout currency',b.currency_code.toUpperCase()]]):'')),
+ panel('Business details',button('Edit business details',()=>ownProfileForm(v),true),detailList([['Trading name',v.name],['Registered legal name',d.legal_name],['Contact person',d.contact_name],['Contact phone',d.phone],['Business email',d.support_email],['GSTIN / tax ID',d.tax_id],['Company registration number',d.registration_id],['Address',[d.address_line1,d.address_line2,d.city,d.state,d.postal_code].filter(Boolean).join(', ')],['Country',country]])),
+ licencePanel(v,panel),
+ el('p',{class:'muted'},'Hash manages your trading name and commission. Contact Hash to change them.'))
+}
+function licencePanel(v,panel){
+ const d=v.business_details||{},l=v.licence,state=fssaiState(v),open=l&&l.status!=='approved'
+ return panel('Food licence (FSSAI)',button(l||d.fssai_license?'Upload new licence':'Upload licence',()=>licenceForm(v),true),el('div',{},
+  el('div',{class:'profile-status'},badge(open?(l.status==='pending'?'pending review':'rejected'):state==='missing'&&!sellsDrinks(v.id)?'not added':state==='valid'?'approved':state),el('span',{},open?(l.status==='pending'?'Hash is checking the licence you uploaded on '+date(l.uploaded_at)+'.':'Hash could not approve it: '+l.note):state==='valid'?'Your food and drink listings can be approved.':state==='expired'?'Your licence has expired. Upload the renewed one.':'Needed only if you sell food or drinks.')),
+  d.fssai_license?detailList([['Approved licence number',d.fssai_license],['Valid until',d.fssai_expiry?day(d.fssai_expiry):'']]):'',
+  l?button('Open uploaded PDF',()=>openLicence(v)):''))
+}
+async function openLicence(v){
+ const win=window.open('','_blank');if(!win)return toast('Allow popups to open the licence')
+ win.opener=null
+ try{await renewActiveSession();const r=await fetch(API_BASE+'/admin/hash/licence?vendor_id='+encodeURIComponent(v.id),{credentials:'include',headers:token?{Authorization:'Bearer '+token}:{}});if(!r.ok)throw Error('Unable to open the licence');const url=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'application/pdf'}));win.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(e){win.close();toast(e.message)}
+}
+/** The licence warning inside the drinks form. The upload opens on top, so a half-written listing is kept. */
+function licenceNotice(v,state,done){
+ if(v?.licence_status==='pending')return el('p',{},'Your FSSAI licence is with Hash for review. You can submit the listing now.')
+ const owner=data.actor.superAdmin||data.actor.role==='owner'
+ return el('div',{class:'error'},el('p',{},(state==='expired'?'The FSSAI licence on this account has expired.':'There is no FSSAI licence on this account yet.')+' You can submit the listing, but Hash cannot approve it until a licence is approved.'+(owner?'':' Ask the account owner to upload it in Business profile.')),owner&&v?button('Upload FSSAI licence',()=>licenceForm(v,done)):'')
+}
+const LICENCE_BYTES=2*1024*1024
+function licenceForm(v,done){
+ const d=v.licence||v.business_details||{},dialog=el('dialog',{'aria-label':'Upload FSSAI licence'})
+ const number=el('input',{required:'',inputmode:'numeric',pattern:'[0-9]{14}',maxlength:'14',title:'14 digits',autocomplete:'off',value:d.fssai_license||''}),expiry=el('input',{type:'date',required:'',value:d.fssai_expiry||''}),file=el('input',{type:'file',accept:'application/pdf,.pdf',required:''})
+ const status=el('p',{class:'muted',role:'status'}),error=el('div',{class:'error',role:'alert'}),save=el('button',{type:'submit',class:'primary'},'Send for review')
+ const f=el('form',{},el('label',{},'FSSAI licence number (14 digits)',number),el('label',{},'Valid until',expiry),el('label',{class:'form-full'},'Licence PDF',file),el('p',{class:'form-guidance'},'Files over 2 MB are made smaller automatically. Hash checks the PDF and emails you the result.'),status,error,el('div',{class:'toolbar'},button('Cancel',()=>dialog.close()),save))
+ let busy=false
+ dialog.addEventListener('close',()=>dialog.remove());dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()})
+ f.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=save.disabled=true;error.textContent=''
+  try{
+   const pdf=await smallerPdf(file.files[0],text=>status.textContent=text);status.textContent='Uploading…'
+   await api('/admin/hash/licence','POST',{vendor_id:v.id,fssai_license:number.value.trim(),fssai_expiry:expiry.value,filename:file.files[0].name.slice(0,200),data_url:await pdfDataUrl(pdf)})
+   dialog.close();await refresh();done?.();toast('Licence sent to Hash for review')
+  }catch(e){status.textContent='';error.textContent=e.message}finally{busy=save.disabled=false}})
+ dialog.append(el('h2',{},'Upload FSSAI licence'),f);document.body.append(dialog);dialog.showModal()
+}
+function pdfDataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve('data:application/pdf;base64,'+r.result.split(',')[1]);r.onerror=()=>reject(Error('Unable to read this file'));r.readAsDataURL(blob)})}
+/** Files up to 2 MB go up untouched. A larger one is redrawn as page images, at the best quality that fits. */
+async function smallerPdf(file,say){
+ if(!(await file.slice(0,1024).text()).includes('%PDF-'))throw Error('Choose a PDF file')
+ if(file.size<=LICENCE_BYTES)return file
+ if(file.size>50*1024*1024)throw Error('This PDF is over 50 MB. Upload a smaller scan.')
+ say('Making the PDF smaller…')
+ let doc
+ try{
+  const base=(API_BASE||location.origin)+'/hash-portal/pdfjs/',pdfjs=await import(base+'pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.mjs'
+  doc=await pdfjs.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise
+ }catch(e){throw Error(e?.name==='PasswordException'?'This PDF has a password. Upload a copy without one.':'This PDF could not be made smaller. Upload one under 2 MB.')}
+ try{
+  if(doc.numPages>20)throw Error('This PDF has '+doc.numPages+' pages. Upload only the licence pages.')
+  for(const [dpi,quality] of [[170,.8],[150,.65],[120,.55],[100,.45]]){
+   const pages=[]
+   for(let n=1;n<=doc.numPages;n++){
+    say('Making the PDF smaller… page '+n+' of '+doc.numPages)
+    const page=await doc.getPage(n),size=page.getViewport({scale:1}),scale=Math.min(dpi/72,2400/Math.max(size.width,size.height)),view=page.getViewport({scale}),canvas=el('canvas',{width:Math.ceil(view.width),height:Math.ceil(view.height)})
+    await page.render({canvas,viewport:view,background:'#fff'}).promise
+    const jpeg=await new Promise(done=>canvas.toBlob(done,'image/jpeg',quality));if(!jpeg)throw Error('This PDF could not be made smaller. Upload one under 2 MB.')
+    pages.push({jpeg:new Uint8Array(await jpeg.arrayBuffer()),pixels:[canvas.width,canvas.height],points:[size.width,size.height]});canvas.width=canvas.height=0
+   }
+   const result=imagePdf(pages);if(result.size<=LICENCE_BYTES)return result
+  }
+  throw Error('This PDF is still over 2 MB. Upload only the licence pages.')
+ }finally{doc.destroy()}
+}
+/** A plain PDF with one JPEG per page. */
+function imagePdf(pages){
+ const parts=[],offsets=[];let length=0
+ const add=x=>{const bytes=typeof x==='string'?new TextEncoder().encode(x):x;parts.push(bytes);length+=bytes.length}
+ const object=(n,...body)=>{offsets[n]=length;add(n+' 0 obj\n');body.forEach(add);add('\nendobj\n')}
+ add('%PDF-1.4\n')
+ object(1,'<</Type/Catalog/Pages 2 0 R>>')
+ object(2,'<</Type/Pages/Count '+pages.length+'/Kids['+pages.map((_,i)=>3+i*3+' 0 R').join(' ')+']>>')
+ pages.forEach(({jpeg,pixels,points},i)=>{
+  const n=3+i*3,[w,h]=points.map(x=>x.toFixed(2)),draw='q '+w+' 0 0 '+h+' 0 0 cm /I Do Q'
+  object(n,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+w+' '+h+']/Resources<</XObject<</I '+(n+1)+' 0 R>>>>/Contents '+(n+2)+' 0 R>>')
+  object(n+1,'<</Type/XObject/Subtype/Image/Width '+pixels[0]+'/Height '+pixels[1]+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jpeg.length+'>>stream\n',jpeg,'\nendstream')
+  object(n+2,'<</Length '+draw.length+'>>stream\n'+draw+'\nendstream')
+ })
+ const start=length
+ add('xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer<</Size '+offsets.length+'/Root 1 0 R>>\nstartxref\n'+start+'\n%%EOF')
+ return new Blob(parts,{type:'application/pdf'})
+}
+function ownProfileForm(v){
+ const fields=businessFields(v).filter(x=>!x.name.startsWith('business.fssai_'))
+ form('Edit business details',fields,async b=>{
+  await act({action:'vendor_profile',business_details:grouped(b,'business')});toast('Business details saved')},'Save details')
+}
+function ownBankForm(v){
+ const change=!!v.bank_summary
+ form(change?'Change bank account':'Add bank account',[field('bank_notice',change?'Hash checks the new account before it pays you again. Until then your payouts wait.':'Hash checks the account before the first payout.','heading'),...bankFields(),field('confirm_heading','Confirm it is you','heading'),field('current_password','Your current password','password')],async b=>{
+  await act({action:'vendor_bank',current_password:b.current_password,bank_details:normalizeBank(grouped(b,'bank'))});toast('Bank account saved. Hash will verify it before your next payout.')},'Save bank account')
+ const f=$('#modal form'),country=f.elements['bank.country_code']
+ const toggle=()=>{for(const k of ['swift','iban','routing_number'])f.elements['bank.'+k].closest('label').hidden=country.value==='in';f.elements['bank.ifsc'].closest('label').hidden=country.value!=='in'}
+ country.addEventListener('change',toggle);toggle()
+ f.elements.current_password.autocomplete='current-password'
+}
 function reviewBank(v){form('Review bank · '+v.name,[field('note','Reason for reviewing bank details','textarea')],async b=>{
  const result=await api('/admin/hash/bank','POST',{action:'view',vendor_id:v.id,note:b.note});
  setTimeout(()=>{const m=$('#modal');m.className='';const status=el('div',{class:'error',role:'alert'});const verify=button('Confirm bank details verified',async()=>{verify.disabled=true;try{await api('/admin/hash/bank','POST',{action:'verify',vendor_id:v.id,revision:result.revision,note:b.note});m.close();await refresh();toast('Bank details verified')}catch(e){status.textContent=e.message;verify.disabled=false}},true);m.replaceChildren(el('h2',{},v.name+' · bank review'),el('p',{},'Confirm these details against the beneficiary information supplied by the partner. This records your review; it does not validate the account with a bank.'),table(['Field','Value'],Object.entries(result.bank_details).filter(([,value])=>value).map(([key,value])=>[key.replaceAll('_',' '),value])),status,el('div',{class:'toolbar'},button('Close',()=>m.close()),verify));m.showModal()},20)
