@@ -10,12 +10,13 @@ export default defineMiddlewares({routes:[
  {matcher:"/store/hash/carts/:id/delivery",method:"GET",middlewares:[authenticate("customer",["session","bearer"])]},
  {matcher:"/hash-webhooks/razorpay/:mode",method:"POST",bodyParser:{preserveRawBody:true,sizeLimit:"256kb"}},
  {matcher:"/store/hash/subscriptions*",middlewares:[authenticate("customer",["session","bearer"])]},
+ {matcher:"/admin/hash/licence",method:"POST",bodyParser:{sizeLimit:"4mb"}},
  {matcher:"/admin/hash/images",method:"POST",bodyParser:{sizeLimit:"8mb"}},
  {matcher:"/auth/user/hfg*",middlewares:[(_req,res)=>res.status(403).json({message:"HFG login is for store customers only"})]},
  {matcher:"/admin/*",middlewares:[authenticate("user",["session","bearer"]),async(req:any,res,next)=>{
   try { const a=await actor(req)
    const path=req.originalUrl.split("?")[0].replace(/\/$/,"")
-   if(!a.superAdmin && path!=="/admin/hash" && !(["/admin/hash/commercial","/admin/hash/accounts"].includes(path) && req.method==="GET") && !(path==="/admin/hash/categories" && req.method==="GET") && path!=="/admin/hash/images" && path!=="/admin/hash/shipping" && !(path==="/admin/hash/promotions" && ["GET","POST"].includes(req.method)) && !(path==="/admin/hash/reviews" && req.method==="GET") && !(path==="/admin/users/me" && req.method==="GET")) fail("Use the Hash vendor portal for your business")
+   if(!a.superAdmin && path!=="/admin/hash" && !(["/admin/hash/commercial","/admin/hash/accounts"].includes(path) && req.method==="GET") && !(path==="/admin/hash/categories" && req.method==="GET") && path!=="/admin/hash/images" && path!=="/admin/hash/licence" && path!=="/admin/hash/shipping" && !(path==="/admin/hash/promotions" && ["GET","POST"].includes(req.method)) && !(path==="/admin/hash/reviews" && req.method==="GET") && !(path==="/admin/users/me" && req.method==="GET")) fail("Use the Hash vendor portal for your business")
    next()
   }catch(e){next(e)}
  }]},

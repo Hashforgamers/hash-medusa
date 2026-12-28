@@ -55,6 +55,12 @@ export async function migrate() {
     id text PRIMARY KEY, name text NOT NULL, revision integer NOT NULL DEFAULT 1, config jsonb NOT NULL,
     secret_encrypted text, active boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now()
   );
+  CREATE TABLE IF NOT EXISTS hash_vendor_licence (
+    vendor_id text PRIMARY KEY REFERENCES hash_vendor(id), id text NOT NULL,
+    fssai_license text NOT NULL, fssai_expiry text NOT NULL, filename text NOT NULL, document bytea NOT NULL,
+    status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')), note text NOT NULL DEFAULT '',
+    uploaded_by text NOT NULL, uploaded_at timestamptz NOT NULL DEFAULT now(), reviewed_by text, reviewed_at timestamptz
+  );
   CREATE TABLE IF NOT EXISTS hash_member (
     user_id text PRIMARY KEY, vendor_id text NOT NULL REFERENCES hash_vendor(id),
     role text NOT NULL CHECK(role IN ('owner','staff'))

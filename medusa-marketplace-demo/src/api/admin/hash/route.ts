@@ -15,13 +15,16 @@ import { db, audit, transaction } from "../../../lib/hash/db"
 import { loggerFrom, pingListedProducts, pingVendorProducts } from "../../../lib/hash/seo-ping"
 import { onboard, addMember, saveProduct, reviewProduct, catalog, setStock } from "../../../lib/hash/marketplace"
 import { reconcileOrder, reconcileAll, recordPayout, markPayoutFailed, verifyOtp, reviewAdjustment } from "../../../lib/hash/settlements"
-import { bankSchema, businessSchema, storedBank, publicVendor } from "../../../lib/hash/vendor-profile"
+import { LICENCE_COLUMN } from "../../../lib/hash/licences"
+import { bankSchema, businessSchema, storedBank, publicVendor, profileCommand, vendorBankCommand, saveOwnProfile, saveOwnBank } from "../../../lib/hash/vendor-profile"
 const id = z.string().min(1).max(200)
 const commands = z.discriminatedUnion("action",[
  deliveryCommand,
  courierCommand,
  notificationCommand,
  testMailCommand,
+ profileCommand,
+ vendorBankCommand,
  z.object({action:z.literal("shipping_label"),order_id:id}),
  z.object({action:z.literal("onboard"),name:z.string().min(2).max(150),email:z.string().email().transform(s=>s.toLowerCase()),commission_bps:z.number().int().min(0).max(10000).default(0),payment_mode:z.enum(["hash_collects","vendor_direct"]).default("hash_collects"),payout_details:z.string().max(2000).default(""),business_details:businessSchema.optional(),bank_details:bankSchema.optional(),settlement_plan_id:id.nullable().optional()}),
  z.object({action:z.literal("add_member"),vendor_id:id,email:z.string().email().transform(s=>s.toLowerCase())}),
@@ -50,7 +53,7 @@ export async function GET(req: MedusaRequest,res: MedusaResponse) {
  }
  const filter = a.superAdmin ? null : a.vendor_id
  const [{rows:vendors},{rows:orders},{rows:settlements},{rows:members}] = await Promise.all([
-  db().query("SELECT * FROM hash_vendor WHERE ($1::text IS NULL OR id=$1) ORDER BY created_at DESC",[filter]),
+  db().query(`SELECT v.*,${LICENCE_COLUMN} AS licence FROM hash_vendor v WHERE ($1::text IS NULL OR v.id=$1) ORDER BY v.created_at DESC`,[filter]),
   db().query(`SELECT order_id,vendor_id,currency_code,total_paise,net_paise,recovery_paise,captured_paise,refunded_paise,payment_mode,settlement_plan,paid_at,completed_at,hold_reason,created_at,shipping_payer,customer_shipping_paise,shipping_fee_paise,delivery_status,delivery_kind,delivery_revision,delivery_details,sales_channel,courier_mode,cancellation_request,canceled_at,(SELECT jsonb_build_object('status',s.status,'waybill',s.waybill,'booking_error',s.booking_error,'carrier_status',s.carrier_status,'pickup_status',p.status,'pickup_date',p.pickup_date) FROM hash_shipment s LEFT JOIN hash_pickup_request p ON p.id=s.pickup_request_id WHERE s.order_id=hash_order.order_id) AS shipment FROM hash_order WHERE ($1::text IS NULL OR vendor_id=$1) ORDER BY created_at DESC LIMIT 500`,[filter]),
   db().query(`SELECT s.*,o.currency_code,o.hold_reason,CASE WHEN o.canceled_at IS NOT NULL OR o.reviewed_canceled OR (o.captured_paise>0 AND o.refunded_paise>=o.captured_paise) THEN 'No vendor sale payout' WHEN o.cancellation_request IS NOT NULL AND o.cancellation_request->>'status' IS DISTINCT FROM 'closed' THEN 'Cancellation request under review' WHEN o.commercial_snapshot->>'gateway_payer'='vendor' AND o.gateway_fee_paise IS NULL THEN 'Awaiting verified Razorpay charge' WHEN (o.delivery_kind='product' AND o.courier_mode='hash' AND NOT EXISTS(SELECT 1 FROM hash_shipment hs WHERE hs.order_id=o.order_id AND hs.fee_final)) OR EXISTS(SELECT 1 FROM hash_shipment hs WHERE hs.order_id=o.order_id AND hs.status<>'quoted' AND NOT hs.fee_final) THEN 'Final courier charge must be reconciled before payout' WHEN NOT (v.bank_details ? 'account_number') THEN 'Bank account required' WHEN v.bank_verified_at IS NULL THEN 'Bank verification required' WHEN v.bank_details->>'currency_code' <> o.currency_code THEN 'Bank currency does not match settlement' ELSE NULL END AS payout_block_reason,CASE WHEN s.status='scheduled' AND s.due_at<=now() THEN 'due' ELSE s.status END AS display_status FROM hash_settlement s JOIN hash_order o ON o.order_id=s.order_id JOIN hash_vendor v ON v.id=s.vendor_id WHERE ($1::text IS NULL OR s.vendor_id=$1) ORDER BY s.due_at DESC LIMIT 1000`,[filter]),
   db().query(`SELECT m.*,u.email FROM hash_member m JOIN "user" u ON u.id=m.user_id WHERE ($1::text IS NULL OR vendor_id=$1) AND u.deleted_at IS NULL`,[filter])
@@ -75,6 +78,8 @@ export async function POST(req: MedusaRequest,res: MedusaResponse) {
  case "courier_settings": result=await saveCourierSettings(a,b,{ip:req.ip,user_agent:String(req.headers["user-agent"]||"")});break
  case "notification_settings": result=await saveNotificationSettings(a,b);break
  case "notification_test": result=await sendTestEmail(a,b.vendor_id);break
+ case "vendor_profile": result=await saveOwnProfile(a,b);break
+ case "vendor_bank": result=await saveOwnBank(req.scope,a,b);break
  case "shipping_label": {
   let {rows:[o]}=await db().query('SELECT * FROM hash_order WHERE order_id=$1',[b.order_id]);if(!o)fail('Order not found');own(a,o.vendor_id)
   await reconcileOrder(req.scope,b.order_id);o=(await db().query('SELECT * FROM hash_order WHERE order_id=$1',[b.order_id])).rows[0]
