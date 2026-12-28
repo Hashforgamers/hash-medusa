@@ -2,7 +2,7 @@ import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { fail } from "../../../lib/hash/access"
 import { db } from "../../../lib/hash/db"
 import { internalAuthorized, consoleActor } from "../../../lib/hash/internal-auth"
-import { orderCommands, listOrders, orderDetail, marketplaceToDo } from "../../../lib/hash/console-orders"
+import { orderCommands, listOrders, orderDetail, marketplaceOverview, marketplaceToDo } from "../../../lib/hash/console-orders"
 import { updateDelivery } from "../../../lib/hash/delivery"
 import { requestCancellation, cancelCourier, resolveCancellation } from "../../../lib/hash/cancellation"
 import { completeCancellation, recordManualRefund } from "../../../lib/hash/cancellation-completion"
@@ -14,6 +14,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   if (!internalAuthorized(req, res)) return
   res.setHeader("Cache-Control", "no-store")
   if (req.query.view === "todo") return void res.json(await marketplaceToDo(consoleActor(req)))
+  if (req.query.view === "overview") return void res.json(await marketplaceOverview(consoleActor(req)))
   if (typeof req.query.order_id === "string") return void res.json(await orderDetail(req.scope, consoleActor(req), req.query.order_id))
   res.json(await listOrders(req.query))
 }
