@@ -38,7 +38,7 @@ Both changes are in the audit trail (`vendor_profile_updated`, `bank_details_upd
 
 Owners upload their FSSAI licence as a PDF with its number and expiry date, from Business profile or from the drinks form. The portal shrinks files over 2 MB in the browser before upload (pdf.js, served by the backend at `/hash-portal/pdfjs/`). The backend accepts PDFs up to 2 MB and keeps them in the private database table `hash_vendor_licence`, never at a public URL.
 
-Hash reviews the PDF in the super admin console under **Partners → Manage**. Approval copies the number and expiry date to the partner, which lets drink listings be approved. Rejection needs a reason. The owner is emailed either way. While a renewal is under review the earlier licence keeps counting. Hash can still type a licence in **Partners → Manage** in this portal.
+Hash reviews the PDF in the super admin console under **Marketplace → Partner verification**, where it also verifies bank accounts. Approval copies the number and expiry date to the partner, which lets drink listings be approved. Rejection needs a reason. The owner is emailed either way. While a renewal is under review the earlier licence keeps counting. Hash can still type a licence in **Partners → Manage** in this portal.
 
 ## Bank review and payouts
 
