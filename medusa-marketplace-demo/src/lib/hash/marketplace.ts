@@ -8,6 +8,7 @@ import { db, transaction, audit } from "./db"
 import { storedBank } from "./vendor-profile"
 import { currencyDigits } from "./policy"
 import { fail, own, requireHash } from "./access"
+import { productHandle } from "./product-handle"
 import { loggerFrom, pingProducts } from "./seo-ping"
 import { salesChannels, syncProductChannels, withBusinessPrice, validateBusinessPrice, channelMode, isBasePrice, businessPrice, visibleTo, type Audience, type ListingChannel } from "./channels"
 
@@ -138,7 +139,7 @@ export async function saveProduct(container: any,a: any,b: any) {
     } else {
       const {result} = await createProductsWorkflow(container).run({input:{products:[{
         metadata,category_ids:category_ids||[],title:b.title,description:b.description,thumbnail:cover || undefined,status:"draft",shipping_profile_id:profile.id,
-        handle:`${b.title.toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,60)}-${randomBytes(4).toString("hex")}`,
+        handle:productHandle(b.title),
         options:rows.length?options:[{title:"Option",values:["Standard"]}],sales_channels:[{id:store.default_sales_channel_id}],
         variants:rows.length?nativeRows:[{title:"Standard",options:{Option:"Standard"},manage_inventory:true,allow_backorder:false,prices:variantPrices(prices,b.b2b_price_inr)}]
       }]}})
