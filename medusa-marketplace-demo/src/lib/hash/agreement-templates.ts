@@ -82,7 +82,14 @@ const cloudGaming: AgreementTemplate = {
         { text: "The Technology Partner alone is responsible to Hash for uptime and the quality of the whole service, including the machines, power, internet and staff at the Host Cafe. A failure at the Host Cafe counts as a failure by the Technology Partner." },
         { text: "If the Host Cafe closes or stops hosting, the Technology Partner will move the instances to another site that Hash accepts, at no cost to Hash." },
         { text: "Hash provides the gamers, the app, bookings, payments from gamers, marketing and first-line gamer support." },
-        { text: "Neither Party has to share source code. The Parties will agree the connection between their systems in writing before launch, and the Technology Partner will give Hash live data on instance status and sessions." },
+        { text: "Neither Party has to share source code. The Parties will agree the connection between their systems in writing before launch." },
+      ] },
+      { title: "Session reports", clauses: [
+        { text: "The Technology Partner will record every session played through Hash and report each one to Hash. The report shows the session code, the gamer’s random code, the instance, the game, the start and end time, the minutes played, the stream quality, and why the session ended, including any fault." },
+        { text: "Hash gets this data live through an API, together with the status of each instance. A session appears within 5 minutes of ending." },
+        { text: "Within 2 days after each calendar month ends, the Technology Partner also sends a full report of that month’s sessions and uptime in a spreadsheet format. Hash checks it against its own session records before paying." },
+        { text: "Reports carry no name, phone number, email or other detail that shows who a gamer is. They must be complete and correct, and the Technology Partner keeps them for the whole term and one year after it. Hash owns them and may audit the records behind them on 7 days’ notice." },
+        { text: "If a report is missing, late or wrong, Hash’s records are used and payment for the sessions in doubt waits until the report is put right." },
       ] },
       { title: "Service level", clauses: [
         { text: "The service will be up for at least {{uptime}} of each calendar month, measured across all instances. It must be up {{service_hours}}. An instance is up when a gamer can start and play a session on it." },
@@ -127,7 +134,7 @@ const cloudGaming: AgreementTemplate = {
         { text: "It will protect data with encryption, access controls, monitoring and backups, keep it in India, and keep the logs the law requires. It may use another company to handle the data only with Hash’s written approval and on the same terms." },
         { text: "Each instance returns to a clean state after every session, with game sign-ins, files and browsing data erased. Game saves stay private to the gamer’s code." },
         { text: "The Technology Partner will tell Hash about any suspected data breach or security incident within 24 hours, with the details Hash needs to inform the authorities and gamers, and will help fix it at its own cost." },
-        { text: "When this agreement ends, it will hand over game saves in a usable form and then delete all gamer data within 30 days and confirm this in writing. It may keep only what the law requires, for as long as the law requires." },
+        { text: "When this agreement ends, it will hand over game saves in a usable form and then delete all gamer data within 30 days and confirm this in writing. It may keep only the session reports described in this agreement and what the law requires, for as long as each requires." },
         { text: "Hash may check that this section is being followed, on 7 days’ notice, or at once after an incident." },
       ] },
       { title: "Hash’s cafes and gamers", clauses: [
@@ -180,6 +187,7 @@ const cloudGaming: AgreementTemplate = {
         { label: "Instances", text: "{{instances}}, hosted at {{host_cafe}}" },
         { label: "Uptime", text: "{{uptime}} of each month" },
         { label: "Stream quality", text: "{{stream_quality}} or better" },
+        { label: "Session reports", text: "Every session, live through an API and in a full monthly report" },
         { label: "Credit line", text: "{{credit_line}}" },
         { label: "Hash contact", text: "{{hash_contact}}", when: { field: "hash_contact" } },
         { label: "Technology Partner contact", text: "{{signatory_name}}, {{contact_email}}" },
