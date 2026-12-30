@@ -37,7 +37,7 @@ function table(html: string): Content {
   return {
     table: { widths: signatures ? ["*", "*"] : ["38%", "*"], body, dontBreakRows: true },
     layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => "#999999", vLineColor: () => "#999999", paddingLeft: () => 6, paddingRight: () => 6, paddingTop: () => 4, paddingBottom: () => 4 },
-    fontSize: 9, margin: [0, 4, 0, 8],
+    fontSize: 9, margin: [0, 4, 0, 8], unbreakable: signatures,
   }
 }
 
@@ -64,8 +64,8 @@ export function contractPdfDefinition(html: string, reference: string, title = "
     defaultStyle: { font: "Roboto", fontSize: 10, lineHeight: 1.18, color: "#111111" },
     header: { text: "Hash For Gamers", bold: true, color: "#3b3bd6", fontSize: 9, margin: [48, 24, 48, 0] },
     footer: (page, pages) => ({ columns: [{ text: reference }, { text: `Page ${page} of ${pages}`, alignment: "right" }], fontSize: 8, color: "#667085", margin: [48, 20, 48, 0] }),
-    // Never leave a heading alone at the bottom of a page.
-    pageBreakBefore: (node, following) => node.headlineLevel === 1 && following.length === 0,
+    // Never leave a heading alone at the bottom of a page, or part it from the signature table.
+    pageBreakBefore: node => node.headlineLevel === 1 && node.startPosition.verticalRatio > (/EXECUTION/.test(JSON.stringify(node.text)) ? 0.8 : 0.93),
     content,
   }
 }
