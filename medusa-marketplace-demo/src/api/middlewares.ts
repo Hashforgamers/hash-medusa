@@ -3,6 +3,7 @@ import { defineMiddlewares, authenticate } from "@medusajs/framework/http"
 import { actor, fail } from "../lib/hash/access"
 import { db } from "../lib/hash/db"
 export default defineMiddlewares({routes:[
+ {matcher:"/hash-internal/agreements",method:"POST",bodyParser:{sizeLimit:"512kb"}},
  {matcher:"/store/payment-collections",method:"POST",middlewares:[authenticate("customer",["session","bearer"]),guardCheckoutPayment]},
  {matcher:"/store/payment-collections/:id/payment-sessions",method:"POST",middlewares:[authenticate("customer",["session","bearer"]),guardCheckoutPayment]},
  {matcher:"/store/hash/reviews*",middlewares:[authenticate("customer",["session","bearer"])]},

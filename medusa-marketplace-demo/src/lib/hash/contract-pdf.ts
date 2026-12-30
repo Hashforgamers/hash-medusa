@@ -41,7 +41,7 @@ function table(html: string): Content {
   }
 }
 
-export function contractPdfDefinition(html: string, reference: string): TDocumentDefinitions {
+export function contractPdfDefinition(html: string, reference: string, title = "Hash Marketplace pilot agreement"): TDocumentDefinitions {
   const content: Content[] = []
   let newPage = false
   const push = (node: any) => { content.push(newPage ? { ...node, pageBreak: "before" } : node); newPage = false }
@@ -59,7 +59,7 @@ export function contractPdfDefinition(html: string, reference: string): TDocumen
     else newPage = true
   }
   return {
-    info: { title: "Hash Marketplace pilot agreement", author: "Hashforgamers Private Limited", subject: reference },
+    info: { title, author: "Hashforgamers Private Limited", subject: reference },
     pageSize: "A4", pageMargins: [48, 52, 48, 52],
     defaultStyle: { font: "Roboto", fontSize: 10, lineHeight: 1.18, color: "#111111" },
     header: { text: "Hash For Gamers", bold: true, color: "#3b3bd6", fontSize: 9, margin: [48, 24, 48, 0] },
@@ -70,9 +70,9 @@ export function contractPdfDefinition(html: string, reference: string): TDocumen
   }
 }
 
-export function contractPdf(html: string, reference: string): Promise<Buffer> {
+export function contractPdf(html: string, reference: string, title?: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = getPrinter().createPdfKitDocument(contractPdfDefinition(html, reference))
+    const doc = getPrinter().createPdfKitDocument(contractPdfDefinition(html, reference, title))
     const chunks: Buffer[] = []
     doc.on("data", (c: Buffer) => chunks.push(c)).on("end", () => resolve(Buffer.concat(chunks))).on("error", reject)
     doc.end()

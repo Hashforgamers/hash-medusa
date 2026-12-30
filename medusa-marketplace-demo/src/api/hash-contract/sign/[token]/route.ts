@@ -2,7 +2,7 @@ import { randomBytes } from "crypto"
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
 import { clientIp, handle } from "../../../../lib/hash/internal-auth"
-import { contractForToken, documentHtml, normalizeDetails, partnerSign, sendOtp } from "../../../../lib/hash/contracts"
+import { agreementName, contractForToken, documentHtml, partnerOf, partnerSign, sendOtp } from "../../../../lib/hash/contracts"
 
 // Public partner signing page. The token in the URL is the only credential; signing also needs an email OTP.
 const esc = (s: any) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string))
@@ -47,14 +47,14 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'self'")
     return res.type("html").send(doc.html)
   }
-  const d = normalizeDetails(row.details)
+  const d = partnerOf(row)
   const nonce = randomBytes(16).toString("base64")
   security(res, nonce)
   if (row.status === "signed") {
     return res.type("html").send(page("Agreement signed", `<div class="card"><h1>Agreement signed</h1><p>Signed for ${esc(d.trading_name)} by ${esc(row.partner_signature?.name)} on ${esc(new Date(row.partner_signature?.at).toUTCString())}. Signed for Hash by ${esc(row.hash_signature?.name)}.</p><p class="meta">Reference ${esc(row.reference)} · SHA-256 ${esc(row.final_sha256)}</p><div class="row"><a href="?view=document" target="_blank" rel="noopener"><button class="primary">Open signed copy (print or save as PDF)</button></a></div></div><iframe src="?view=document" title="Signed agreement"></iframe>`))
   }
-  const masked = d.contact_email.replace(/^(.)(.*)(@.*)$/, (_m, a, b, c) => `${a}${"*".repeat(Math.min(6, b.length))}${c}`)
-  const body = `<div class="card"><h1>Hash Marketplace pilot agreement</h1>
+  const masked = d.contact_email.replace(/^(.)(.*)(@.*)$/, (_m: string, a: string, b: string, c: string) => `${a}${"*".repeat(Math.min(6, b.length))}${c}`)
+  const body = `<div class="card"><h1>${esc(agreementName(row))}</h1>
 <p>For <b>${esc(d.trading_name)}</b> (${esc(d.legal_name)}). Signed for Hashforgamers Private Limited by <b>${esc(row.hash_signature?.name)}</b>${row.hash_signature?.title ? `, ${esc(row.hash_signature.title)}` : ""}.</p>
 <p class="meta">Reference ${esc(row.reference)} · Link valid until ${esc(new Date(row.sign_expires_at).toUTCString())}</p></div>
 <iframe src="?view=document" title="Agreement"></iframe>

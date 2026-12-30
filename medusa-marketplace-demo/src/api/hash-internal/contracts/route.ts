@@ -1,7 +1,7 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "zod"
 import { internalAuthorized, consoleActor, publicBase, handle } from "../../../lib/hash/internal-auth"
-import { listContracts, createContract, updateContract, addFollowUp, setStatus, sendDraft, hashSignAndSend, resendLink, onboardFromContract } from "../../../lib/hash/contracts"
+import { listContracts, createContract, updateContract, addFollowUp, setStatus, sendDraft, hashSignAndSend, resendLink, onboardFromContract, requireKind } from "../../../lib/hash/contracts"
 
 // Partner contracts for the super-admin console: drafts, follow-ups, Hash e-signature and partner signing links.
 const id = z.string().min(1).max(200)
@@ -32,6 +32,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
   const b: any = parsed.data, by = consoleActor(req).by
   res.setHeader("Cache-Control", "no-store")
   await handle(res, async () => {
+    if (b.id) await requireKind(b.id, "marketplace")
     switch (b.action) {
       case "create": return void res.json({ result: await createContract(by, b) })
       case "update": return void res.json({ result: await updateContract(by, b) })

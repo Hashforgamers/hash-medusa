@@ -156,3 +156,11 @@ npm run test:hash:refund
 API tests use `.local/hash-admin.json`. Checkout tests simulate Medusa manual captures and deliberately advance fixture settlement due dates / OTP cooldown timestamps to exercise the policies without waiting. They must never run against live customer data. The tests cover vendor isolation, owner/admin permissions, listing approval, inventory, mixed-vendor rejection, payment reconciliation, OTP attempt limits and replay safety, odd-paise arithmetic, premature payout denial, duplicate/concurrent payout recording, refund holds and overpayment recovery.
 
 Edit the readable portal in `src/lib/hash/portal.html`; run `node scripts/hash-build-portal.cjs` after editing it. The build regenerates the route automatically.
+
+## Agreements for other verticals
+
+`/hash-internal/agreements` (super-admin console, internal key) makes contracts outside the marketplace pilot. An agreement stores its
+own `body`: form fields, clauses with `{{field}}` markers, schedules and key terms (`src/lib/hash/agreement-engine.ts`). Built-in
+templates are in `agreement-templates.ts`; templates saved in the console are in `hash_contract_template`. Editing a template never
+changes a contract already made from it. Drafts, follow-ups, Hash's signature, the partner's signing link and email code, the seal and
+the PDF are shared with partner contracts (`contracts.ts`). Tables and columns are added on first use. No new environment variables.
